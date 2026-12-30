@@ -35,3 +35,18 @@ The `dist/` folder is a standalone, buildless web app. Deploy that folder on a s
 ## Roadmap
 
 M0 (seven-track prototype) and M1 (stable IDs and portable progress) form this initial repository release. Future milestones: concept-tagged alternate recall, more questions, typed practice and optional authenticated sync. See `plan.md` for scope and exit checks.
+
+## OpenShift deployment
+
+The root `Dockerfile` packages the buildless app into an unprivileged NGINX container on port 8080. The source can be imported directly from GitHub via OpenShift's Developer console using the **Dockerfile** build strategy. Create an HTTPS edge route to the service on port 8080; the container requires no secrets, persistent volumes or database.
+
+With an authorized OpenShift CLI session and a selected project:
+
+```bash
+oc new-app --name=devlingo --strategy=docker https://github.com/anandwithai/DevLingo.git
+oc status
+oc create route edge devlingo --service=devlingo --port=8080-tcp --insecure-policy=Redirect
+oc get route devlingo
+```
+
+Use the OpenShift console to inspect the build logs and verify the route serves the home screen and the four JavaScript assets. Export a DevLingo progress backup before moving between hosting origins: browser-local data does not automatically follow the app. Red Hat's Developer Sandbox is a temporary evaluation environment and can remove workloads at the end of a trial; do not rely on it for long-term storage.
