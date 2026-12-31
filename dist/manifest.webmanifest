@@ -1,0 +1,12 @@
+{
+  "name": "DevLingo",
+  "short_name": "DevLingo",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#102840",
+  "icons": [
+    {"src": "devlingo-192.png", "type": "image/png", "sizes": "192x192"},
+    {"src": "devlingo-512.png", "type": "image/png", "sizes": "512x512"}
+  ]
+}
