@@ -172,18 +172,51 @@ paths.forEach((path,t)=>{
  register(t,1000,0,lines.slice(0,5).join('\n'),[0,2])
  register(t,2000,4,lines.slice(5).join('\n'),[2,3])
 })
-// Classify the historical bank without renumbering or moving any stored ID.
-for(const [t,prompt,code,correct,,,note,id] of bank){
- if(syllabus[id])continue
- const text=prompt+' '+correct
- const hard=/concurr|atomic|volatile|isolation|deadlock|loader|erasure|collector|race condition|backpressure|starv|serialization|replic|partition|quorum|distributed|consisten|shard|idempoten|consensus|complexity of|transaction|proxy|descriptor|metaclass|index scan|window function|recursive|memoiz|dynamic programming|Dijkstra|amortized|lock|semaphore|GIL|streaming|EventEmitter|worker|microtask|iterator|closure|lazy|failover|eviction|circuit breaker|propagat/i.test(text)
- syllabus[id]={stage:hard?3:code||/why|how |when |given |which approach|what happens|what does this/i.test(prompt)?2:1,order:parseInt(id.split('.')[1],10)}
-}
+// Permanent question numbers, ordered by prerequisites within each subject.
+// Do not shuffle new material. Due items are mixed back in only after introduction.
+const routes=[
+ ['92 13-17 20-23 10 1 19 90 100 40 42 24 26 11 25 31 9 4 2 27 33 5 44 47 95',
+  '18 93-94 41 43 37-39 97 96 28-30 32 34-36 45 8 48 55-56 7 3 49-52 57-58 62-64 66-70 98',
+  '46 53-54 12 59-61 87-89 91 65 6 71-86 99'],
+ ['13-15 17-25 27 31-33 9 61-63 67-68 70-73 38 3 35 74-79 12 88 95',
+  '16 26 28-30 34 6 64-66 69 1 2 4 10-11 36-37 39-41 44-50 57-60 7 80-84 94 96 100',
+  '42-43 51-56 5 8 85-87 89-93 97-99 101'],
+ ['12 40-45 3 14-16 5 13 32 23 29 31 33 20-22 1 8 9 46 17-19 28 37-39 60 76-79 93 98',
+  '6 7 24-27 30 34-36 47-51 2 53-56 4 58-59 61 63 66-71 73-75 80-87 94-97 99-101',
+  '52 11 57 62 64-65 10 72 88-92 102-103'],
+ ['1 13-15 17 8 2 6 16 9 25-27 29 7 33 5 30-32 34 38 52-53 57 69 10',
+  '11 28 18-24 35-37 12 39-42 54-56 58-59 4 46 49-50 67 70-77 79-81 83-84 86-90 92 95',
+  '43-45 3 47-48 51 60-66 68 78 82 85 91 93-94 96-100'],
+ ['10 13 18-20 4 8 21 14-16 2 36 1 51-55 9 28 3 11 29-32 5 47 68 84',
+  '17 22-27 7 33-35 37-42 6 43 12 45 48 56-62 69 72-75 79 85-88 90-91 101-103',
+  '44 46 49-50 63-67 70-71 76-78 80-83 89 92-100'],
+ ['13-16 1 18 21-22 3 26-29 5 4 30 32-33 35 2 10 11 23-25 17',
+  '19-20 31 34 36-37 39-44 46-51 9 59-61 7 63-66 54-56 8 67-71 6 72 91 93-94 84-85 12 100-101',
+  '38 45 52-53 57-58 62 73-83 86-90 92 95-99'],
+ ['13 1 14-18 12 19-21 28 6 10 3 11 31 65-67 84 88-92 98 100 105',
+  '22-26 29-30 32-38 8-9 39 5 2 49-51 4 54 61-63 7 68-81 85-87 94-97 106-107',
+  '27 40-48 52-53 55-60 64 82-83 93 99 101-104 108-109']
+]
+routes.forEach((groups,t)=>groups.forEach((group,index)=>{
+ let order=0
+ for(const range of group.split(' ')){
+  const [first,last=first]=range.split('-').map(Number)
+  for(let n=first;n<=last;n++){
+   const id=prefixes[t]+'.'+String(n).padStart(2,'0')
+   if(!bankById[id]||syllabus[id])throw Error('Check course map '+id)
+   syllabus[id]={stage:index+1,order:order++}
+  }
+ }
+}))
 function lessonQueue(subject,cards,today){
  const list=bank.filter(q=>q[0]===subject).map(q=>q[7])
  const byPath=(a,b)=>syllabus[a].stage-syllabus[b].stage||syllabus[a].order-syllabus[b].order
- const fresh=list.filter(k=>!cards[k]).sort(byPath)
- const seen=list.filter(k=>cards[k]).sort((a,b)=>cards[a].due.localeCompare(cards[b].due)||cards[a].level-cards[b].level||byPath(a,b))
+ const ordered=list.sort(byPath)
+ const next=ordered.find(k=>!cards[k]||cards[k].level===0)
+ const stage=next?syllabus[next].stage:4
+ const allowed=ordered.filter(k=>syllabus[k].stage<=stage)
+ const fresh=allowed.filter(k=>!cards[k])
+ const seen=allowed.filter(k=>cards[k]).sort((a,b)=>cards[a].due.localeCompare(cards[b].due)||cards[a].level-cards[b].level||byPath(a,b))
  const due=seen.filter(k=>cards[k].due<=today)
  const queue=[]
  // Keep two places for new material even when a large backlog is due.
@@ -217,9 +250,21 @@ const challenges=[
  ['A client asks for assurance about a payment system but excludes the payment provider. Draft a scope statement and a conclusion with honest limitations.','Name the approving owner, included systems, prohibited activities, escalation contacts and evidence retention. State that provider controls remain unassessed. Assign owners and review dates for unresolved risk.'],
  ['A recovery drill restores yesterday’s backup in 30 minutes. The service allows one hour of downtime but only 10 minutes of lost data. Is this acceptable?','The measured restore time may fit the recovery time objective after validation. Yesterday’s backup alone fails the data loss objective. Propose more frequent recoverable copies or log replay and measure the actual restored point.']
 ]
-function challenge(i){
- if(!accountAccess||!challenges[i])return
- view='challenge'
- const [task,guide]=challenges[i]
- main.innerHTML=`<section class=quiz><div class=box><div class=tag>Advanced practice</div><h2>${topics[i]}</h2><p>${task}</p><p style="margin:16px 0">Work it out on paper or explain your answer aloud. Include a failure case and how you would test it.</p><details><summary>Compare your reasoning</summary><p>${guide}</p></details><button class=secondary onclick="render()">Dashboard</button></div></section>`
-}
+// The final scenario is a normal graded card in each topic's spaced review.
+const decisions=[
+ ['Guard the decrement at the shared database and simulate concurrent buyers across instances','Lock a separate Java object on each server and test one server at a time','Read the count into each server cache and reconcile sales at midnight'],
+ ['Stream with backpressure and cancel downstream work on disconnect','Buffer each upload fully and raise the request timeout','Start an unlimited number of pending writes per client'],
+ ['Count codes in a single pass and partition to disk if distinct keys exceed memory','Sort every raw line in a Python list in RAM','Use a set of unique codes and discard all counts'],
+ ['Commit the order and an outbox entry together, then publish with retries and deduplication','Publish before the transaction and assume the database will commit','Publish only in memory after commit without storing pending work'],
+ ['Order by timestamp and unique ID and continue from the same pair','Use timestamp alone and exclude rows equal to the last timestamp','Order only by timestamp and use increasing offsets'],
+ ['Keep a decreasing deque of candidates indexed by position','Maintain only the latest value and the current maximum','Sort a fresh copy of every window to achieve linear total time'],
+ ['Check allowed replica locations and measure failover and replication lag against both objectives','Assume a nightly copy meets the one-minute recovery point','Choose the cheapest foreign replica before confirming location restrictions'],
+ ['Compare regional name lookup, connection, TLS, server and transfer timings','Increase server CPU capacity based on aggregate response time alone','Cache all responses globally without checking freshness requirements'],
+ ['State the exclusion explicitly and limit conclusions to assessed business processes','Assert provider coverage because checkout depends on it','Drop all scope limitations from the executive summary'],
+ ['The time target may be feasible, but daily backups alone miss the data-loss target','Meeting the time target also proves the data-loss target','Only the time taken to copy files matters']
+]
+challenges.forEach(([task,guide],i)=>{
+ const id=prefixes[i]+'.3000'
+ const row=[i,task+' Which approach would you choose?','',...decisions[i],guide,id]
+ bank.push(row);bankById[id]=row;syllabus[id]={stage:4,order:999}
+})

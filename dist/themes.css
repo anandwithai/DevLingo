@@ -33,7 +33,6 @@ progress,input{accent-color:var(--accent)}
 .hero p{max-width:48%}
 .daily-progress{width:min(340px,45%)}
 .hero canvas,.scenery{pointer-events:none}
-[data-skin=Studio] h1,[data-skin=Studio] h2{font-family:Georgia,serif}
 [data-skin=Studio] .hero canvas,[data-skin=Orbit] .hero canvas{display:none}
 .scenery{position:absolute;inset:0 0 0 50%;z-index:-1;overflow:hidden}
 .scenery:after,.scenery:before{content:"";position:absolute}
@@ -69,3 +68,43 @@ nav{gap:6px}.brand{font-size:17px}.brand svg{width:25px}
 [data-skin=Orbit] .scenery:before{height:69%;width:auto;inset:0;margin:auto}
 @media(max-width:620px){.hero:not(.signin-hero) p{font-size:14px}.hero:not(.signin-hero) .primary{margin-bottom:8px}}
 details{margin:16px 0}summary{font-weight:650;color:var(--accent);cursor:pointer;padding:12px 0;overflow-wrap:anywhere}details p{padding:10px 0}details .secondary{margin:0;overflow-wrap:anywhere}
+/* Prefer native UI faces. No font downloads required. */
+:root{--ui:-apple-system,BlinkMacSystemFont,"SF Pro Text",Roboto,"Helvetica Neue","Segoe UI",Arial,sans-serif}
+body,.cloud-form input,.tag{font-family:var(--ui);-webkit-font-smoothing:antialiased}
+body{letter-spacing:-.012em}
+button,input,label{letter-spacing:inherit}
+h1,h2,.brand,.big strong,.topic strong{font-family:var(--ui);font-weight:700;letter-spacing:-.037em}
+h1{letter-spacing:-.046em;line-height:1.12}
+.topic strong{letter-spacing:-.022em}
+.tag{letter-spacing:.07em;font-size:13px;font-weight:650}
+.option span{font-weight:400;line-height:1.5}
+.subscriptions{margin-top:20px}
+.subscription{display:grid;grid-template-columns:34px minmax(0,1fr) 36px;gap:14px;text-align:left;width:100%;min-height:68px;padding:12px 0;border-bottom:1px solid var(--line);line-height:1.35}
+.subscription svg{width:31px}
+.subscription i{position:relative;display:block;border-radius:50%;width:34px;height:34px;color:var(--accent);background:var(--tint);border:1px solid var(--line)}
+.subscription i:before,.subscription i:after{content:"";position:absolute;left:8px;top:15px;width:16px;height:2px;background:currentColor;border-radius:4px}
+.subscription i:after{transform:rotate(90deg)}
+.subscription[aria-pressed=true] i{background:var(--button);color:var(--on);border-color:transparent}
+.subscription[aria-pressed=true] i:after{display:none}
+.subscription[aria-pressed=true] i:before{background:transparent;left:10px;top:7px;width:8px;height:14px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);border-radius:0}
+#selectionNote:not(:empty){margin:16px 0}
+.palettes{grid-template-columns:repeat(5,minmax(0,1fr))}
+.choice i.Mono{background:linear-gradient(130deg,#fff 50%,#000 50%);border:1px solid #aaa}
+.choice i.Airfield{background:radial-gradient(circle at 64% 50%,#ffbd77 0 23%,transparent 24%),#5d8aa8}
+.scenery svg,[data-skin=Mono] canvas,[data-skin=Airfield] canvas{display:none}
+[data-skin=Mono] .paper,[data-skin=Airfield] .flight{display:block;width:100%;height:100%}
+[data-skin=Mono]{--page:white;--card:white;--ink:black;--soft:#424242;--line:#ddd;--accent:black;--button:black;--on:white;--radius:10px;--tint:#f7f7f7}
+[data-skin=Mono][data-mode=Dark]{--page:black;--card:black;--ink:white;--soft:#ccc;--line:#353535;--accent:white;--button:white;--on:black;--tint:#131313}
+[data-skin=Mono] main,[data-skin=Mono] .cloud-panel{filter:grayscale(1)}
+[data-skin=Mono] .hero{background:var(--page);border-color:var(--ink)}
+[data-skin=Mono] .option.yes{border:2px solid var(--ink)}
+[data-skin=Mono] .option.no{border:2px dashed var(--ink)}
+[data-skin=Mono] .option.yes b:after{content:" ✓"}
+[data-skin=Mono] .option.no b:after{content:" ×"}
+[data-skin=Airfield]{--page:#eff5f9;--card:#fff;--ink:#142f43;--soft:#445f73;--line:#ccdbe6;--accent:#285c7f;--button:#275877;--on:white;--tint:#dcebf5;--radius:18px}
+[data-skin=Airfield][data-mode=Dark]{--page:#0b1d2b;--card:#142c3d;--ink:#f1f7fa;--soft:#b8d2e1;--line:#2e4d60;--accent:#ffc185;--button:#ffc185;--on:#10293a;--tint:#203f55}
+[data-skin=Airfield] .hero{background:linear-gradient(110deg,#1f4460,#5d8aa8);color:white;--button:#ffc185;--on:#112e43}
+[data-skin=Airfield][data-mode=Dark] .hero{background:linear-gradient(110deg,#0f2c42,#315c7a)}
+[data-skin=Airfield] .hero :is(.tag,p,small){color:white}
+[data-skin=Airfield] .hero progress{accent-color:#ffc185}
+@media(max-width:620px){.palettes{grid-template-columns:repeat(3,minmax(0,1fr))}.subscription{gap:10px}.scenery:has(.flight){max-width:100%}}

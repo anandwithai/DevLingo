@@ -16,9 +16,9 @@ The `dist/` folder is a standalone, buildless web app. Deploy that folder on a s
 
 ## Features and data
 
-- 1,157 question variants across ten tracks. The original 717 are preserved. The seven original tracks add 20 prompts each. Basic Networking, Offensive Security (assessment governance), and Defensive Security each cover 25 concepts in four formats. Each track also has a self-assessed advanced exercise.
-- Choose Grove, Orbit or Studio and device, light or dark appearance under Settings. Sign out under Settings → Account → Sign out.
-- New material follows five stages. A round reserves up to three places for due cards and two for new material, then fills from either group. Advanced exercises can be opened directly.
+- 1,167 question variants across ten tracks. The original 717 are preserved. The seven original tracks add 20 prompts each. Basic Networking, Offensive Security (assessment governance), and Defensive Security each cover 25 concepts in four formats. Each track finishes with a graded real-world scenario in the normal review queue.
+- Choose Studio, Grove, Orbit, Mono or Air Force Blue and device, light or dark appearance under Settings. Sign out under Settings → Account → Sign out.
+- New material follows five stages. A round reserves up to three places for due cards and two for new material, then fills from either group. Every topic starts with its own foundations. Complete the current stage and revisit missed cards successfully before moving on. Existing saved rounds remain resumable.
 - Complete one five-question round for every selected daily topic to earn today's streak credit. Mistakes retry until correct; only first attempts affect the score. Extra practice never advances streak credit.
 - Choose the daily topics shown on your dashboard. Unselected topics remain available for optional practice. Once a daily round starts, the required subject list is locked for that day; preference changes take effect tomorrow. Due questions are prioritized. A completed subject may be practiced again without earning duplicate streak credit.
 - **Backup** downloads your versioned progress JSON, including the daily topic goal, finished rounds and any same-day unfinished round. Existing historical streak credit is retained. Restore validates the file and asks before replacing the local profile. Existing numeric-index Daily Stack data on the same browser origin is migrated to stable question IDs and retained as a recovery copy before writing the new schema.

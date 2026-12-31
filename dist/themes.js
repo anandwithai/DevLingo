@@ -1,4 +1,4 @@
-const skins=['Studio','Grove','Orbit'],modes=['Device','Light','Dark']
+const skins=['Studio','Grove','Orbit','Mono','Airfield'],modes=['Device','Light','Dark']
 function applyLook(){
  const root=document.documentElement
  root.dataset.skin=localStorage.getItem('dl-look')||skins[0]
@@ -13,8 +13,8 @@ function choose(key,value){
 function preferences(){
  if(!accountAccess)return renderSignIn()
  view='preferences'
- const picker=(key,items)=>items.map(item=>`<button class="choice" aria-pressed="${(localStorage.getItem('dl-'+key)||items[0])===item}" onclick="choose('${key}','${item}')">${key==='look'?'<i class="'+item+'"></i>':''}${item}</button>`).join('')
- main.innerHTML=`<section class=quiz><div class=box><h2>Settings</h2><h3>Theme</h3><div class=choices>${picker('look',skins)}</div><h3>Appearance</h3><div class=choices>${picker('mode',modes)}</div><button class=secondary onclick="settings()">Topic subscriptions</button><button class=secondary onclick="backupSettings()">Backup & restore</button>${authRequired?'<button class=secondary onclick="accountPanel()">Account</button>':''}<button class=primary onclick="render()">Dashboard</button></div></section>`
+ const picker=(key,items)=>items.map(item=>`<button class="choice" aria-pressed="${(localStorage.getItem('dl-'+key)||items[0])===item}" onclick="choose('${key}','${item}')">${key==='look'?'<i class="'+item+'"></i>':''}${item==='Airfield'?'Air Force Blue':item}</button>`).join('')
+ main.innerHTML=`<section class=quiz><div class=box><h2>Settings</h2><h3>Theme</h3><div class="choices palettes">${picker('look',skins)}</div><h3>Appearance</h3><div class=choices>${picker('mode',modes)}</div><button class=secondary onclick="settings()">Topic subscriptions</button><button class=secondary onclick="backupSettings()">Backup & restore</button>${authRequired?'<button class=secondary onclick="accountPanel()">Account</button>':''}<button class=primary onclick="render()">Dashboard</button></div></section>`
 }
 function accountPanel(){
  if(!accountAccess)return renderSignIn()

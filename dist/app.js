@@ -40,9 +40,18 @@ if(!accountAccess)return renderSignIn();if(loadError)return renderRecovery();vie
 home.className=page==='today'?'on':'';historyBtn.className=page==='history'?'on':''
 if(page==='history'){let dates=Object.keys(db.days).sort().reverse();main.innerHTML='<h2>Review history</h2>'+week()+'<div class=box><h2>Daily sessions</h2>'+ (dates.map(d=>`<div class="row line"><div><strong>${fmt(d,{dateStyle:'medium'})}</strong>${db.days[d].rounds?`<br><small>${Object.keys(db.days[d].rounds).length} topics completed</small>`:''}</div><small>${scoreText(db.days[d])}</small></div>`).join('')||'<p>Finish all your daily topics to see the day here.</p>')+'</div>';return}
 let done=db.days[today],run=db.run,selected=dailyTopics(),completed=Object.keys(dailyRounds()).length,legacyDone=done&&!done.rounds;
-main.innerHTML=`<section class=hero><canvas width=180 height=110></canvas><div class=scenery aria-hidden=true></div><div class=tag>${fmt(today,{weekday:'long',month:'long',day:'numeric'})}</div><h1>${done?'Review complete':"Today’s review"}</h1><p>${done?'Streak earned · '+scoreText(done):completed+' of '+selected.length+' daily topics complete · '+((selected.length-completed)*5-(run?.topic!==undefined?run.count:0))+' questions left'}</p>${!legacyDone?`<progress class="daily-progress" aria-label="Daily topics completed" value=${completed} max=${selected.length}></progress>`:''}<button class=primary onclick="start()">${done?'Practice more':run?'Resume review':completed?'Next daily topic':'Start review'}</button></section>${week()}<div class=row><h2>${legacyDone?'Practice by topic':'Your daily topics'}</h2><button class=link onclick="settings()">Subscriptions</button></div><div class=grid>${(legacyDone?topics.map((_,i)=>i):selected).map(i=>topicCard(i,!legacyDone)).join('')}</div>${!legacyDone&&selected.length<topics.length?`<div class="row extra-heading"><h2>Extra practice</h2><small>Optional · no streak credit</small></div><div class=grid>${topics.map((_,i)=>i).filter(i=>!selected.includes(i)).map(i=>topicCard(i)).join('')}</div>`:''}<details class=box><summary>Advanced practice · optional</summary><p>Work through a real-world decision in any topic. These exercises are self-assessed and separate from your streak.</p><div class=grid>${topics.map((t,i)=>`<button class=secondary onclick="challenge(${i})">${t}</button>`).join('')}</div></details>`;art()
+main.innerHTML=`<section class=hero><canvas width=180 height=110></canvas><div class=scenery aria-hidden=true>${landscape()}</div><div class=tag>${fmt(today,{weekday:'long',month:'long',day:'numeric'})}</div><h1>${done?'Review complete':"Today’s review"}</h1><p>${done?'Streak earned · '+scoreText(done):completed+' of '+selected.length+' daily topics complete · '+((selected.length-completed)*5-(run?.topic!==undefined?run.count:0))+' questions left'}</p>${!legacyDone?`<progress class="daily-progress" aria-label="Daily topics completed" value=${completed} max=${selected.length}></progress>`:''}<button class=primary onclick="start()">${done?'Practice more':run?'Resume review':completed?'Next daily topic':'Start review'}</button></section>${week()}<div class=row><h2>${legacyDone?'Practice by topic':'Your daily topics'}</h2><button class=link onclick="settings()">Subscriptions</button></div><div class=grid>${(legacyDone?topics.map((_,i)=>i):selected).map(i=>topicCard(i,!legacyDone)).join('')}</div>${!legacyDone&&selected.length<topics.length?`<div class="row extra-heading"><h2>Extra practice</h2><small>Optional · no streak credit</small></div><div class=grid>${topics.map((_,i)=>i).filter(i=>!selected.includes(i)).map(i=>topicCard(i)).join('')}</div>`:''}`;art()
 }
-function settings(){if(!accountAccess)return renderSignIn();view='settings';main.innerHTML=`<section class=quiz><div class=box><h2>Topic subscriptions</h2><p>Finish one five-question round in every selected topic to earn your daily streak. Choose at least one topic. ${db.goal||db.run||db.days[today]?'Today’s topics are locked. Changes apply tomorrow.':'You can change your selection before you begin today.'}</p>${topics.map((t,i)=>`<label class="row line">${t}<input type=checkbox value=${i} ${db.enabled.includes(i)?'checked':''} onchange="apply.disabled=!document.querySelector('input:checked')"></label>`).join('')}<button class=primary id=apply onclick="setDailyTopics(Array.from(document.querySelectorAll('input:checked'),x=>+x.value))">Save subscriptions</button></div></section>`}
+function settings(){if(!accountAccess)return renderSignIn();view='settings';main.innerHTML=`<section class=quiz><div class=box><h2>Topic subscriptions</h2><p>Finish one five-question round in every selected topic to earn your daily streak. Choose at least one topic. ${db.goal||db.run||db.days[today]?'Today’s topics are locked. Changes apply tomorrow.':'You can change your selection before you begin today.'}</p><div class=subscriptions>${topics.map((t,i)=>`<button type=button class=subscription data-topic="${i}" aria-pressed="${db.enabled.includes(i)}" onclick="toggleTopic(this)">${logo(i)}<span>${t}</span><i aria-hidden=true></i></button>`).join('')}</div><p id=selectionNote role=status></p><button class=primary id=apply onclick="setDailyTopics(selectedTopics())">Save subscriptions</button><button class=secondary onclick="render()">Cancel</button></div></section>`}
+function selectedTopics(){
+ return Array.from(main.querySelectorAll('.subscription[aria-pressed="true"]'),x=>Number(x.dataset.topic))
+}
+function toggleTopic(button){
+ button.setAttribute('aria-pressed',String(button.getAttribute('aria-pressed')!=='true'))
+ const empty=!selectedTopics().length
+ document.getElementById('apply').disabled=empty
+ document.getElementById('selectionNote').textContent=empty?'Add at least one topic to continue.':''
+}
 function setDailyTopics(selection){if(!accountAccess)return renderSignIn();if(today!==date()){today=date();delete db.run;delete db.goal;}if(!selection.length||selection.some(t=>!Number.isInteger(t)||t<0||t>=topics.length)||new Set(selection).size!==selection.length)return;if(db.run)lockGoal();db.enabled=[...selection];if(save())render()}
 function shuffle(a){for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 function start(t){
@@ -65,7 +74,7 @@ view='quiz';if(!save())return;question()
 const esc=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
 function question(){
 if(!accountAccess||!session)return render();let s=session,b=bankById[s.q[0]],a=s.answer
-main.innerHTML=`<div class=quiz><div class=row><b>${s.daily?(s.topic===undefined?'Previous review':topics[s.topic]+' daily round'):'Extra practice'} · ${s.count}/5 complete</b><button class=link onclick="render()">${s.daily?'Save & exit':'Exit practice'}</button></div><progress aria-label="Review progress" value=${s.count} max=5></progress><section class=box><div class=big>${logo(b[0])}<strong>${topics[b[0]]}</strong>${s.miss.includes(s.q[0])?'<small>Retry</small>':''}</div><div class="stage tag">${levels[syllabus[b[7]].stage]}</div><h2>${esc(b[1])}</h2>${!a&&syllabus[b[7]].stage===0?`<details><summary>Learn the basics</summary><p>${primers[b[0]]}</p></details>`:''}${b[2]?snippet(b[2]):''}${s.order.map((v,i)=>`<button class="option ${a?v===3?'yes':v===a?'no':'':''}" onclick="answer(${v})" ${a?'disabled':''}><b>${'ABC'[i]}</b><span>${esc(b[v])}</span></button>`).join('')}${a?`<div class=feedback role=status><strong>${a===3?'Correct':'Try this again in a moment'}</strong><p>${esc(b[6])}</p></div><button class=primary onclick="advance()">${s.count===4&&a===3?'Finish session':'Continue'}</button>`:''}</section></div>`
+main.innerHTML=`<div class=quiz><div class=row><b>${s.daily?(s.topic===undefined?'Previous review':topics[s.topic]+' daily round'):'Extra practice'} · ${s.count}/5 complete</b><button class=link onclick="render()">${s.daily?'Save & exit':'Exit practice'}</button></div><progress aria-label="Review progress" value=${s.count} max=5></progress><section class=box><div class=big>${logo(b[0])}<strong>${topics[b[0]]}</strong>${s.miss.includes(s.q[0])?'<small>Retry</small>':''}</div><h2>${esc(b[1])}</h2>${!a&&syllabus[b[7]].stage===0?`<details><summary>Learn the basics</summary><p>${primers[b[0]]}</p></details>`:''}${b[2]?snippet(b[2]):''}${s.order.map((v,i)=>`<button class="option ${a?v===3?'yes':v===a?'no':'':''}" onclick="answer(${v})" ${a?'disabled':''}><b>${'ABC'[i]}</b><span>${esc(b[v])}</span></button>`).join('')}${a?`<div class=feedback role=status><strong>${a===3?'Correct':'Try this again in a moment'}</strong><p>${esc(b[6])}</p></div><button class=primary onclick="advance()">${s.count===4&&a===3?'Finish session':'Continue'}</button>`:''}</section></div>`
 }
 function answer(v){if(!accountAccess||!session||!session.q.length)return render();if(date()!==today)return render();let s=session;if(s.answer!==undefined||![3,4,5].includes(v))return;s.answer=v;if(v!==3&&!s.miss.includes(s.q[0]))s.miss.push(s.q[0]);if(save())question()}
 function advance(){
@@ -95,4 +104,27 @@ function snippet(raw){
  const lines=raw.replaceAll('|','\n')
  const tokens=lines.split(/("(?:[^"\\]|\\.)*"|'[^'\n]*'|\b(?:SELECT|FROM|JOIN|ON|WHERE|AS|ORDER|BY|LIMIT|if|else|return|for|in|class|int|const|var|let|new|void|public|static|async|await|def|function|true|false|null|None|True|False|\d+)\b)/g)
  return '<pre><code>'+tokens.map((x,i)=>i%2?'<span class="'+(/^[\x22'\d]/.test(x)?'literal':'keyword')+'">'+esc(x)+'</span>':esc(x)).join('')+'</code></pre>'
+}
+function landscape(){
+ return `<svg class="paper" viewBox="0 0 420 240" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" aria-hidden="true">
+ <g transform="translate(26 2)">
+ <path d="M70 165 203 102 320 151 320 161 187 224 70 175Z" fill="currentColor"/>
+ <path d="M70 165 203 102 320 151 187 214Z" fill="var(--page)"/>
+ <path d="M70 124 203 61 320 110 320 120 187 183 70 134Z" fill="currentColor"/>
+ <path d="M70 124 203 61 320 110 187 173Z" fill="var(--page)"/>
+ <path d="M70 83 203 20 320 69 320 79 187 142 70 93Z" fill="currentColor"/>
+ <path d="M70 83 203 20 320 69 187 132Z" fill="var(--page)"/>
+ <path d="M182 67 147 83 184 88M206 63 241 68 208 84M201 59 189 94" stroke-width="5" stroke-linecap="round"/>
+ <path d="M55 34v32M39 50h32M330 180v22M319 191h22M290 12v16M282 20h16"/>
+ </g></svg>
+ <svg class="flight" viewBox="0 0 420 240" fill="none" aria-hidden="true">
+ <circle cx="271" cy="106" r="86" fill="#ffbd77"/>
+ <path d="M10 189H107Q116 169 132 179Q149 138 184 171Q209 170 216 189H412M30 203H330M325 53H417M64 96H145M100 108H124" stroke="white" stroke-opacity=".6" stroke-width="2"/>
+ <path d="M12 218C204 199 23 93 77 150S166 151 190 132" stroke="#fff" stroke-width="2.8" stroke-dasharray="7 7"/>
+ <path fill="#16384f" d="M120 105 361 41 238 187 203 141 178 162 177 124Z"/>
+ <path fill="#fff" d="M120 105 361 41 177 124Z"/>
+ <path fill="#b9d7e6" d="M177 124 361 41 197 132 178 162Z"/>
+ <path fill="#f0f6fa" d="M197 132 361 41 238 187Z"/>
+ <path d="M40 65h24m-12-12v24M368 154h28m-14-14v28" stroke="#ffdcaf" stroke-width="3"/>
+ </svg>`
 }

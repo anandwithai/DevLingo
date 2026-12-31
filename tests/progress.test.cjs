@@ -143,3 +143,22 @@ test('beginner entry, delayed reviews and progression through every stage for al
   assert.equal(result.filter(k=>ids.includes(k)).length,3)
  }
 })
+test('all tracks teach prerequisites, revisit misses and end with a graded scenario',()=>{
+ const a=app(memory())
+ assert.doesNotMatch(a.html(),/Advanced practice/)
+ a.run('settings()');assert.doesNotMatch(a.html(),/checkbox/);assert.equal(a.html().match(/class=subscription /g).length,10)
+ for(let t=0;t<10;t++){
+  const path=a.run('bank.filter(q=>q[0]==='+t+').map(q=>[q[7],syllabus[q[7]].stage,syllabus[q[7]].order]).sort((a,b)=>a[1]-b[1]||a[2]-b[2])')
+  const cards={}
+  for(let stage=0;stage<=4;stage++){
+   const keys=path.filter(x=>x[1]===stage).map(x=>x[0])
+   const next=()=>a.run('lessonQueue('+t+','+JSON.stringify(cards)+',today)')
+   assert.deepEqual(next().slice(0,5),keys.slice(0,5))
+   for(const id of keys)cards[id]={level:1,due:'2027-01-02'}
+   cards[keys[0]]={level:0,due:'2026-12-30'}
+   assert.equal(next()[0],keys[0]);assert.ok(next().every(k=>cards[k]))
+   cards[keys[0]]={level:1,due:'2027-01-02'}
+  }
+  assert.match(path.at(-1)[0],/\.3000$/)
+ }
+})
