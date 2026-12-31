@@ -2,7 +2,8 @@
 const DevLingoCloud = (() => {
   const panel = document.getElementById('cloudPanel');
   const config = window.DEVLINGO_CONFIG;
-  if (!panel || !config) return null;
+  if (!panel) return null;
+  if (!config) { if (authRequired) panel.textContent='Sign-in is unavailable. Please contact the app administrator.'; return null; }
   const S = DevLingoStorage;
   let client, account, profile, busy=false, queued=false, status='Connecting…', generation=0;
   let changeQueue=Promise.resolve();
@@ -13,7 +14,8 @@ const DevLingoCloud = (() => {
   }
   function paint() {
     panel.replaceChildren();
-    const summary=document.createElement('span');summary.setAttribute('role','status');summary.textContent=account?status:'Progress: '+status;
+    panel.className='cloud-panel'+(accountAccess?'':' signin-panel');
+    const summary=document.createElement('span');summary.setAttribute('role','status');summary.textContent=status;
     panel.append(summary);
     if (account && profile?.remote) {
       panel.append(button('Use cloud',()=>{if(confirm('Keep the cloud progress? This device’s current copy will be backed up locally.')){try{profile.useCloud();displayProfile();status='Synced';paint()}catch{status='Unable to save local copy';paint()}}}));
@@ -65,16 +67,24 @@ const DevLingoCloud = (() => {
   }
   async function setAccount(next) {
     if(next?.id&&next.id===account?.id)return;
-    generation++;account=next;profile=null;queued=false;session=undefined;
-    progressStorage=guestStorage;
+    generation++;account=null;profile=null;queued=false;session=undefined;
+    progressStorage=guestStorage;setAccountAccess(false);
     if(!next) {
-      try{db=S.load(guestStorage,bank);loadError=''}catch(e){db=undefined;loadError=e.message}status='saved on this browser';render();paint();return;
+      if(!authRequired){try{db=S.load(guestStorage,bank);loadError=''}catch(e){db=undefined;loadError=e.message}}
+      status=authRequired?'Sign in with your email.':'Progress saved on this browser';render();paint();return;
     }
+    // Validate the current session with Supabase before displaying private progress.
+    if(authRequired){
+      status='Verifying your sign-in…';paint();
+      try{const {data,error}=await client.auth.getUser();if(error||!data.user||data.user.id!==next.id)throw Error('Session verification failed');next=data.user;}
+      catch{status='Could not verify your sign-in. Please try again while online.';paint();return;}
+    }
+    account=next;
     try {
       profile=new DevLingoSync.Profile(localStorage,next.id,normalize,S.fresh);
       const first=!profile.existed;
       progressStorage=accountStorage(profile);
-      displayProfile();await schedule();
+      setAccountAccess(true);displayProfile();await schedule();
       // Only import a guest backup if the user chooses, and the cloud has no data.
       if(first && status==='Synced to account' && profile.record.revision===0){
         let guest;try{guest=S.load(guestStorage,bank)}catch{return;}
@@ -82,7 +92,7 @@ const DevLingoCloud = (() => {
           profile.save(guest);displayProfile();await schedule();
         }
       }
-    }catch{loadError='Account progress could not be loaded. Sign out to return to local progress.';status='Account cache needs attention';renderRecovery();paint();}
+    }catch{loadError='Account progress could not be loaded. Sign out and try signing in again.';status='Account cache needs attention';if(!accountAccess)renderSignIn();else renderRecovery();paint();}
   }
   async function init(){
     paint();
@@ -95,7 +105,7 @@ const DevLingoCloud = (() => {
       window.addEventListener('online',schedule);
       window.addEventListener('focus',schedule);
       setInterval(schedule,60000);
-    }catch{status='Cloud sync unavailable. Local progress is still saved.';paint()}
+    }catch{status=authRequired?'Sign-in temporarily unavailable. Please reload and try again.':'Cloud sync unavailable. Local progress is still saved.';paint()}
   }
   init();
   return {schedule,downloadConflictBackup:()=>{if(!profile)return;const copy=localStorage.getItem(profile.key+'-conflict-backup')||localStorage.getItem(profile.key+'-cloud-backup');if(copy)downloadData(copy,'devlingo-conflict-recovery.json');else alert('No conflict recovery copy is saved on this device.')}};

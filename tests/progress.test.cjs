@@ -41,10 +41,10 @@ test('validated export restores history and unfinished work, invalid data leaves
  for(const bad of ['{',JSON.stringify({...db,version:99}),JSON.stringify({...db,enabled:[]}),JSON.stringify({...db,days:{'2026-02-30':{score:4}}}),JSON.stringify({...db,cards:{'missing':{level:1,due:'2027-01-01'}}}),JSON.stringify({...db,run:{...db.run,q:[id(1),id(1),id(2),id(3),id(4)]}})]) {assert.throws(()=>S.restore(m,bad,bank));assert.equal(m.getItem(S.KEY),backup);}
 });
 // Execute the production JS entry point against a minimal DOM/storage harness.
-function app(storage, initial='2026-12-30T12:00:00'){
+function app(storage, initial='2026-12-30T12:00:00',auth=false){
   let time=new Date(initial).getTime();class TestDate extends Date{constructor(...args){super(...(args.length?args:[time]));}static now(){return time;}}
   let main={innerHTML:''},nav={};const document={querySelector:q=>q==='main'?main:null,getElementById:id=>nav[id]??(nav[id]={}),createElement:()=>({click(){}})};
-  const alerts=[];const context=vm.createContext({document,localStorage:storage,window:{addEventListener(){}},location:{reload(){}},Date:TestDate,console,alert:s=>alerts.push(s),confirm:()=>true,setInterval(){},setTimeout(){},art(){},Blob,URL});
+  const alerts=[];const context=vm.createContext({document,localStorage:storage,window:{addEventListener(){},DEVLINGO_REQUIRE_AUTH:auth},location:{reload(){}},Date:TestDate,console,alert:s=>alerts.push(s),confirm:()=>true,setInterval(){},setTimeout(){},art(){},Blob,URL});
   for(const f of ['bank.js','storage.js','app.js'])vm.runInContext(source(f),context,{filename:f});
   return {run:code=>plain(vm.runInContext(code,context)??null),html:()=>main.innerHTML,setDay:s=>{time=new Date(s+'T12:00:00').getTime()},alerts};
 }
@@ -62,3 +62,17 @@ test('topic rotation across two days, 1-7 enabled topics, year rollover and miss
  const a=app(memory(),'2026-12-31T12:00:00');a.run('start()');const first=a.run('session.q.map(id=>bankById[id][0])');finish(a);a.setDay('2027-01-01');a.run('render();start()');const second=a.run('session.q.map(id=>bankById[id][0])');assert.equal(new Set([...first,...second]).size,7);finish(a);assert.equal(a.run('streak()'),2);a.setDay('2027-01-03');a.run('render()');assert.equal(a.run('streak()'),0);
 });
 test('invalid saved data shows a recovery screen rather than overwriting it',()=>{const m=memory({[S.KEY]:'broken'});const a=app(m);assert.match(a.html(),/Progress needs attention/);assert.equal(m.getItem(S.KEY),'broken');});
+
+test('production waits for verified account before showing history, practice or guest data',()=>{
+ const raw=JSON.stringify(S.normalize(legacy(),bank)),m=memory({[S.KEY]:raw});
+ const a=app(m,'2026-12-30T12:00:00',true);
+ assert.match(a.html(),/Sign in to DevLingo/);assert.equal(a.run('accountAccess'),false);
+ assert.equal(a.run('document.getElementById("home").hidden'),true);
+ assert.equal(a.run('typeof db'),'undefined');
+ for(const call of ['render("history")','start()','settings()','backupSettings()','answer(3)','advance()']){a.run(call);assert.match(a.html(),/Sign in to DevLingo/);}
+ assert.equal(m.getItem(S.KEY),raw);
+ a.run('db=DevLingoStorage.fresh();setAccountAccess(true);render()');
+ assert.equal(a.run('document.getElementById("home").hidden'),false);assert.match(a.html(),/Today’s review/);
+ a.run('setAccountAccess(false);render()');assert.match(a.html(),/Sign in to DevLingo/);
+ assert.equal(a.run('typeof db'),'undefined');assert.equal(m.getItem(S.KEY),raw);
+});
