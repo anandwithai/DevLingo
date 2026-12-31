@@ -52,10 +52,10 @@ async function harness({session=null,verified=token,verifyError=null,sendError=n
   }};
   const document={head,querySelector:q=>q==='main'?main:null,getElementById:id=>id==='cloudPanel'?panel:nav[id]??(nav[id]=new Element('button')),createElement:tag=>new Element(tag)};
   const context=vm.createContext({document,localStorage:storage,window:{addEventListener:(k,v)=>events[k]=v,DEVLINGO_CONFIG:{url:project,key:'sb_publishable_test'},supabase},location:{origin,pathname:'/'},console,confirm:()=>false,alert(){},art(){},setTimeout,clearTimeout,setInterval(){},URL,Blob});
-  for(const f of ['bank.js','storage.js','app.js','cloud-sync.js','cloud-ui.js'])vm.runInContext(source(f),context,{filename:f});
+  for(const f of ['bank.js','learning.js','storage.js','app.js','cloud-sync.js','cloud-ui.js'])vm.runInContext(source(f),context,{filename:f});
   await flush();await flush();
   const byId=id=>find(panel,n=>n.id===id),button=txt=>find(panel,n=>n.tag==='button'&&n.textContent===txt),form=()=>find(panel,n=>n.tag==='form');
-  return {byId,button,form,main,storage,requests,nav,events,persisted:()=>persisted,
+  return {logout:()=>vm.runInContext("DevLingoCloud.signOut()",context),byId,button,form,main,storage,requests,nav,events,persisted:()=>persisted,
     loggedIn:()=>vm.runInContext('accountAccess',context),message:()=>find(panel,n=>n.className==='auth-message')?.textContent,
     authEvent:(event,s)=>onAuth(event,s)};
 }
@@ -132,7 +132,7 @@ test('email can be changed, and verification failure does not expose existing pr
 });
 test('existing sessions still open on reload after server verification, and sign out restores sign-in screen',async()=>{
   const h=await harness({session:token});assert.equal(h.loggedIn(),true);assert.match(h.main.innerHTML,/Today’s review/);
-  assert.equal(h.requests[0][0],'getUser');await h.button('Sign out').click();await flush();
+  assert.equal(h.requests[0][0],'getUser');assert.ok(!h.button('Sign out'));assert.ok(!h.button('Sync now'));await h.logout();await flush();
   assert.equal(h.loggedIn(),false);assert.match(h.main.innerHTML,/Sign in to DevLingo/);
 });
 

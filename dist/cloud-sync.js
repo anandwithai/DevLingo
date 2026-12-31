@@ -23,7 +23,7 @@ const DevLingoSync = (() => {
     save(progress) {
       const valid = this.normalize(progress);
       if (JSON.stringify(valid) === JSON.stringify(this.record.progress)) return false;
-      this.store({...this.record,dirty:true,progress:valid});
+      this.store({...this.record,base:this.record.dirty?this.record.base:this.record.progress,dirty:true,progress:valid});
       return true;
     }
     adopt(remote, backup=false) {
@@ -59,8 +59,39 @@ const DevLingoSync = (() => {
         return 'conflict';
       }
       if (!Number.isSafeInteger(next) || next !== attempted.revision+1) throw Error('Unexpected cloud revision.');
-      this.store({...this.record,revision:next,dirty:this.record!==attempted});
+      this.store({...this.record,revision:next,base:this.record!==attempted?attempted.progress:undefined,dirty:this.record!==attempted});
       return this.record.dirty ? 'pending' : 'synced';
+    }
+    reconcile(today,roundScore) {
+      if(!this.remote)return;
+      const local=this.record.progress, remote=this.remote.progress;
+      const result=this.normalize(remote);
+      // Keep both inputs for recovery. A completed day cannot lose its credit.
+      this.storage.setItem(this.key+'-conflict-backup',JSON.stringify(local));
+      this.storage.setItem(this.key+'-cloud-backup',JSON.stringify(remote));
+      result.days={...local.days,...remote.days};
+      if(JSON.stringify(local.enabled)!==JSON.stringify(this.record.base?.enabled))result.enabled=local.enabled;
+      for(const [id,value] of Object.entries(local.cards)){
+        const other=remote.cards[id],base=this.record.base?.cards[id];
+        if(!other||JSON.stringify(base)===JSON.stringify(other)||
+          (JSON.stringify(base)!==JSON.stringify(value)&&value.due<other.due))result.cards[id]=value;
+      }
+      delete result.run;delete result.goal;
+      if(!result.days[today]){
+        const goals=[remote.goal,local.goal].filter(g=>g?.day===today);
+        if(goals.length){
+          const topics=[...new Set(goals.flatMap(g=>g.topics))];
+          const rounds=Object.assign({},...goals.map(g=>g.rounds));
+          if(topics.every(t=>Object.hasOwn(rounds,t)))result.days[today]={score:roundScore(rounds),rounds};
+          else result.goal={day:today,topics,rounds};
+        }
+        const run=[local.run,remote.run].filter(r=>r?.day===today&&!result.days[today]&&
+          (r.topic===undefined||result.goal?.topics.includes(r.topic)&&!Object.hasOwn(result.goal.rounds,r.topic)))
+          .sort((a,b)=>b.count-a.count)[0];
+        if(run)result.run=run;
+      }
+      this.store({revision:this.remote.revision,dirty:true,progress:this.normalize(result),base:remote});
+      this.remote=null;
     }
     useCloud() {
       if (!this.remote) throw Error('No conflict to resolve.');

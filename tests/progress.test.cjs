@@ -5,16 +5,16 @@ const vm = require('node:vm');
 const path = require('node:path');
 const S = require('../dist/storage.js');
 const source = name => fs.readFileSync(path.join(__dirname,'../dist',name),'utf8');
-const {bank,topics}=vm.runInNewContext(source('bank.js')+'\n;({bank,topics})');
+const {bank,topics}=vm.runInNewContext(source('bank.js')+'\n'+source('learning.js')+'\n;({bank,topics})');
 const plain = x => JSON.parse(JSON.stringify(x));
 function memory(data={}) {const m=new Map(Object.entries(data));return {getItem:k=>m.has(k)?m.get(k):null,setItem:(k,v)=>m.set(k,String(v)),removeItem:k=>m.delete(k),has:k=>m.has(k)};}
 function legacy(overrides={}){return {days:{'2026-12-29':{score:4}},cards:{0:{level:2,due:'2027-01-03'},83:{level:0,due:'2026-12-31'}},enabled:[0,1,2,3,4],...overrides};}
 const id = i => S.LEGACY_IDS[i];
 
-test('immutable legacy question IDs, seven expanded tracks and a complete migration map',()=>{
-  assert.ok(bank.length>=700);assert.equal(topics.length,7);assert.equal(new Set(bank.map(q=>q[7])).size,bank.length);
+test('immutable legacy question IDs, ten expanded tracks and a complete migration map',()=>{
+  assert.ok(bank.length>=700);assert.equal(topics.length,10);assert.equal(new Set(bank.map(q=>q[7])).size,bank.length);
   assert.deepEqual(plain(bank.slice(0,84).map(q=>q[7])),S.LEGACY_IDS);
-  for(let i=0;i<7;i++) assert.ok(bank.filter(q=>q[0]===i).length>=100);
+  for(let i=0;i<10;i++) assert.ok(bank.filter(q=>q[0]===i).length>=100);
   for(const q of bank){assert.equal(q.length,8);assert.equal(new Set(q.slice(3,6)).size,3);assert.ok(q[1]&&q[3]&&q[6]);}
 });
 test('migrate all 84 numeric cards, first-attempt history, and pending/missed queue',()=>{
@@ -45,7 +45,7 @@ function app(storage, initial='2026-12-30T12:00:00',auth=false){
   let time=new Date(initial).getTime();class TestDate extends Date{constructor(...args){super(...(args.length?args:[time]));}static now(){return time;}}
   let main={innerHTML:''},nav={};const document={querySelector:q=>q==='main'?main:null,getElementById:id=>nav[id]??(nav[id]={}),createElement:()=>({click(){}})};
   const alerts=[];const context=vm.createContext({document,localStorage:storage,window:{addEventListener(){},DEVLINGO_REQUIRE_AUTH:auth},location:{reload(){}},Date:TestDate,console,alert:s=>alerts.push(s),confirm:()=>true,setInterval(){},setTimeout(){},art(){},Blob,URL});
-  for(const f of ['bank.js','storage.js','app.js'])vm.runInContext(source(f),context,{filename:f});
+  for(const f of ['bank.js','learning.js','storage.js','app.js'])vm.runInContext(source(f),context,{filename:f});
   return {run:code=>plain(vm.runInContext(code,context)??null),html:()=>main.innerHTML,setDay:s=>{time=new Date(s+'T12:00:00').getTime()},alerts};
 }
 function finish(a){while(a.run('session.q.length'))a.run('answer(3);advance()');}
@@ -56,8 +56,8 @@ test('one selected subject: same-day resume, two misses on one card, first-attem
  assert.match(a.html(),/All 5 complete/);assert.equal(a.run('db.days[today].score'),4);assert.deepEqual(a.run('db.days[today].rounds'),{0:4});assert.equal(a.run('db.cards["'+first+'"].level'),0);assert.equal(a.run('streak()'),1);
  a.run('start(0)');finish(a);assert.equal(a.run('Object.keys(db.days).length'),1);assert.equal(a.run('db.days[today].score'),4);
 });
-test('every selected subject requires its own distinct five-question round; 1-7 subjects',()=>{
- for(let i=1;i<=7;i++){
+test('every selected subject requires its own distinct five-question round; 1-10 subjects',()=>{
+ for(let i=1;i<=10;i++){
   const a=app(memory());a.run('setDailyTopics(Array.from({length:'+i+'},(_,i)=>i))');
   assert.match(a.html(),new RegExp('0 of '+i+' daily topics complete'));
   for(let t=0;t<i;t++){
@@ -132,3 +132,14 @@ test('production waits for verified account before showing history, practice or 
  a.run('setAccountAccess(false);render()');assert.match(a.html(),/Sign in to DevLingo/);
  assert.equal(a.run('typeof db'),'undefined');assert.equal(m.getItem(S.KEY),raw);
 });
+
+test('beginner entry, delayed reviews and progression through every stage for all topics',()=>{
+ const a=app(memory())
+ for(let t=0;t<10;t++){
+  const ids=a.run('lessonQueue('+t+',{},today)')
+  assert.deepEqual(a.run(JSON.stringify(ids)+'.map(k=>syllabus[k].stage)'),[0,0,0,0,0])
+  assert.deepEqual(a.run('Array.from(new Set(bank.filter(q=>q[0]==='+t+').map(q=>syllabus[q[7]].stage))).sort()'),[0,1,2,3,4])
+  const result=a.run('lessonQueue('+t+',Object.fromEntries('+JSON.stringify(ids)+'.map(k=>[k,{level:0,due:today}])),today)')
+  assert.equal(result.filter(k=>ids.includes(k)).length,3)
+ }
+})

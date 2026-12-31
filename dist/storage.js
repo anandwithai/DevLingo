@@ -9,13 +9,13 @@ const DevLingoStorage = (() => {
   const date = v => { if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false; const d = new Date(v+'T00:00:00.000Z'); return !isNaN(d) && d.toISOString().slice(0,10)===v; };
   // Version 4 adds a locked goal and round scores. Historical mixed-round
   // days stay valid; older clients must not overwrite the richer snapshots.
-  const validTopics = v => Array.isArray(v)&&v.length>0&&v.every(n=>int(n,0,6))&&new Set(v).size===v.length;
+  const validTopics = v => Array.isArray(v)&&v.length>0&&v.every(n=>int(n,0,9))&&new Set(v).size===v.length;
   const roundScore = rounds => Math.round(Object.values(rounds).reduce((a,b)=>a+b,0)/Object.keys(rounds).length);
   function normalizeRounds(rounds,topics){
     if(!object(rounds))fail('Invalid topic rounds.');
     const result={};
     for(const [t,score] of Object.entries(rounds)){
-      if(!/^[0-6]$/.test(t)||!topics.includes(+t)||!int(score,0,5))fail('Invalid topic round.');
+      if(!/^[0-9]$/.test(t)||!topics.includes(+t)||!int(score,0,5))fail('Invalid topic round.');
       result[t]=score;
     }
     return result;
@@ -36,7 +36,7 @@ const DevLingoStorage = (() => {
     for(const [day,x] of Object.entries(raw.days)){
       if(!date(day)||!object(x)||!int(x.score,0,5))fail('Invalid review history.');
       out.days[day]={score:x.score};
-      if(x.rounds!==undefined){const rounds=normalizeRounds(x.rounds,[0,1,2,3,4,5,6]);if(!Object.keys(rounds).length||roundScore(rounds)!==x.score)fail('Invalid daily round history.');out.days[day].rounds=rounds;}
+      if(x.rounds!==undefined){const rounds=normalizeRounds(x.rounds,[0,1,2,3,4,5,6,7,8,9]);if(!Object.keys(rounds).length||roundScore(rounds)!==x.score)fail('Invalid daily round history.');out.days[day].rounds=rounds;}
     }
     if(raw.goal!==undefined){
       const x=raw.goal;
@@ -49,7 +49,7 @@ const DevLingoStorage = (() => {
     if(raw.run!==undefined){const x=raw.run;if(!object(x)||!date(x.day)||x.daily!==true||!int(x.count,0,4)||!Array.isArray(x.q)||x.q.length!==5-x.count||!Array.isArray(x.miss)||x.miss.length>5||!Array.isArray(x.order)||x.order.length!==3||new Set(x.order).size!==3||x.order.some(n=>!int(n,3,5))||own(out.days,x.day))fail('Invalid unfinished review.');const q=x.q.map(id),miss=x.miss.map(id);if(new Set(q).size!==q.length||new Set(miss).size!==miss.length||miss.length>x.count+q.length)fail('Duplicate review entries.');out.run={day:x.day,daily:true,count:x.count,q,miss,order:[...x.order]};
       if(out.goal&&out.goal.day!==x.day)fail('Unfinished review is on a different day from the daily goal.');
       if(x.topic!==undefined){
-        if(!int(x.topic,0,6)||!out.goal||!out.goal.topics.includes(x.topic)||own(out.goal.rounds,x.topic)||q.concat(miss).some(k=>subjectById.get(k)!==x.topic))fail('Invalid unfinished topic round.');
+        if(!int(x.topic,0,9)||!out.goal||!out.goal.topics.includes(x.topic)||own(out.goal.rounds,x.topic)||q.concat(miss).some(k=>subjectById.get(k)!==x.topic))fail('Invalid unfinished topic round.');
         out.run.topic=x.topic;
       }
       if(x.answer!==undefined){if(!int(x.answer,3,5))fail('Invalid pending answer.');out.run.answer=x.answer;}}

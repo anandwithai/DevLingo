@@ -1,6 +1,6 @@
 # DevLingo
 
-A lightweight daily programming-revision app: five questions per selected subject, seven subjects, immediate explanations, spaced review and a simple streak. No points, leagues or AI API required. Account sign-in is mandatory on production; local development without a configured backend remains offline-only.
+A lightweight daily programming-revision app: five questions per selected subject, ten subjects, immediate explanations, spaced review and a simple streak. No points, leagues or AI API required. Account sign-in is mandatory on production; local development without a configured backend remains offline-only.
 
 ## Run locally
 
@@ -16,7 +16,9 @@ The `dist/` folder is a standalone, buildless web app. Deploy that folder on a s
 
 ## Features and data
 
-- 717 questions with explanations across seven tracks: Java (100), Node.js (101), Python (103), Spring Boot (100), SQL (103), DSA (101), and System Design (109). The original 84 question IDs remain unchanged.
+- 1,157 question variants across ten tracks. The original 717 are preserved. The seven original tracks add 20 prompts each. Basic Networking, Offensive Security (assessment governance), and Defensive Security each cover 25 concepts in four formats. Each track also has a self-assessed advanced exercise.
+- Choose Grove, Orbit or Studio and device, light or dark appearance under Settings. Sign out under Settings → Account → Sign out.
+- New material follows five stages. A round reserves up to three places for due cards and two for new material, then fills from either group. Advanced exercises can be opened directly.
 - Complete one five-question round for every selected daily topic to earn today's streak credit. Mistakes retry until correct; only first attempts affect the score. Extra practice never advances streak credit.
 - Choose the daily topics shown on your dashboard. Unselected topics remain available for optional practice. Once a daily round starts, the required subject list is locked for that day; preference changes take effect tomorrow. Due questions are prioritized. A completed subject may be practiced again without earning duplicate streak credit.
 - **Backup** downloads your versioned progress JSON, including the daily topic goal, finished rounds and any same-day unfinished round. Existing historical streak credit is retained. Restore validates the file and asks before replacing the local profile. Existing numeric-index Daily Stack data on the same browser origin is migrated to stable question IDs and retained as a recovery copy before writing the new schema.
@@ -65,6 +67,6 @@ To turn on cross-device progress:
 3. In Vercel project settings, set `SUPABASE_URL` to the HTTPS Supabase project URL and `SUPABASE_PUBLISHABLE_KEY` to its public publishable key. Never use a secret key or service-role key in the frontend. Redeploy.
 4. Open the production URL, request an authentication email, and either enter its code or copy and paste the sign-in link into the app without opening it. The session remains in the current browser or standalone home-screen app. Ordinary clickable email links still work in the receiving browser. Finish a daily session and confirm the same history and streak on another device.
 
-The public browser client uses the authenticated user's session and database row-level security. All writes go through a compare-and-swap database function; conflicting device copies require a choice before replacing data. The local cache is account-specific, and unsynced changes are retained offline. Explicit sign-out returns to the sign-in screen; do not sign in to a shared browser without trusting that device. The offline-only OpenShift container continues to work independently of Vercel.
+The public browser client uses the authenticated user's session and database row-level security. All writes go through a compare-and-swap database function; conflicts are reconciled automatically with local recovery copies. The local cache is account-specific, and unsynced changes are retained offline. Explicit sign-out returns to the sign-in screen; do not sign in to a shared browser without trusting that device. The offline-only OpenShift container continues to work independently of Vercel.
 
 Local account-enabled build: install dependencies with `npm ci`, set the public variables in the shell, run `npm run build`, and serve `build/` over a permitted localhost test origin (add that origin to Supabase's redirect allowlist for testing). Run `npm test` for the migration, review and sync regression suite. Live authentication and database isolation still need verification against a provisioned Supabase project.

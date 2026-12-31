@@ -72,3 +72,15 @@ test('malformed remote snapshot is not silently adopted',async()=>{
  const a=setup();await assert.rejects(a.synchronize({read:async()=>({revision:1,progress:{version:99}})}));
  assert.deepEqual(a.record.progress,fresh());
 });
+
+test('automatic reconciliation combines simultaneous rounds, backs up both sides and awards one day',async()=>{
+ const m=memory(),a=setup(m),b=setup(),r=remote(),day='2026-12-31'
+ const plan=t=>({...fresh(),enabled:[7,9],goal:{day,topics:[7,9],rounds:{[t]:5}}})
+ a.save(plan(7));b.save(plan(9));await b.synchronize(r)
+ assert.equal(await a.synchronize(r),'conflict')
+ a.reconcile(day,require('../dist/storage.js').roundScore)
+ assert.equal(await a.synchronize(r),'synced')
+ assert.deepEqual((await r.read()).progress.days[day],{score:5,rounds:{7:5,9:5}})
+ assert.deepEqual(JSON.parse(m.getItem(a.key+'-conflict-backup')),plan(7))
+ assert.deepEqual(JSON.parse(m.getItem(a.key+'-cloud-backup')),plan(9))
+})

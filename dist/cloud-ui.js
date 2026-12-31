@@ -230,14 +230,8 @@ const DevLingoCloud = (() => {
   function paint() {
     panel.className='cloud-panel'+(accountAccess?'':' signin-panel');
     summary.textContent=status;actions.replaceChildren();
-    if (account && profile?.remote) {
-      actions.append(button('Use cloud',()=>{if(confirm('Keep the cloud progress? This device’s current copy will be backed up locally.')){try{profile.useCloud();displayProfile();status='Synced';paint()}catch{status='Unable to save local copy';paint()}}}));
-      actions.append(button('Keep this device',()=>{if(confirm('Replace cloud progress with this device’s copy? The previous cloud state will be backed up locally.')){try{profile.keepDevice();schedule()}catch{status='Unable to save local copy';paint()}}}));
-    }
-    if (account) {
-      if (!busy && !profile?.remote) actions.append(button('Sync now',schedule));
-      actions.append(button('Sign out',async()=>{if(authBusy)return;if (profile?.record.dirty&&!confirm('Unsynced progress will remain on this device. Sign out?'))return;const {error}=await client.auth.signOut({scope:'local'});if(error){status='Could not sign out';paint()}else await queueAccount(null)}));
-    }
+    summary.hidden=!!account && (status==='Syncing…'||status==='Synced to account');
+    panel.hidden=summary.hidden && accountAccess;
     actions.hidden=!actions.childElementCount;
     paintAuth();
   }
@@ -254,17 +248,23 @@ const DevLingoCloud = (() => {
       write:async(revision,progress)=>{const {data,error}=await client.rpc('save_devlingo_progress',{p_user:user,p_revision:revision,p_progress:progress});if(error)throw error;return data}};
   }
   async function schedule() {
-    if (!account || !profile || profile.remote) return;
+    if (!account || !profile) return;
     if (busy) {queued=true;return;}
     busy=true;const gen=generation,p=profile,user=account.id;status='Syncing…';paint();
     try {
       do {
         queued=false;
+        if(p.remote){p.reconcile(date(),S.roundScore);displayProfile()}
         const result=await p.synchronize(api(user));
         if(gen!==generation)return;
         if(result==='downloaded')displayProfile();
-        status=result==='conflict'?'Different progress on another device. Choose which copy to keep.':result==='pending'?'Syncing…':'Synced to account';
-        if(result==='conflict')break;
+        if(result==='conflict'){
+          p.reconcile(date(),S.roundScore);displayProfile();
+          status='Saving changes…';
+          setTimeout(()=>{if(gen===generation)schedule()},500);
+          break;
+        }
+        status=result==='pending'?'Syncing…':'Synced to account';
         if(result==='pending')queued=true;
       }while(queued);
     }catch{if(gen===generation)status='Offline or sync unavailable. Progress is saved on this device.'}
@@ -337,5 +337,6 @@ const DevLingoCloud = (() => {
     }catch{status=authRequired?'Sign-in temporarily unavailable. Please reload and try again.':'Cloud sync unavailable. Local progress is still saved.';paint()}
   }
   init();
-  return {schedule,downloadConflictBackup:()=>{if(!profile)return;const copy=localStorage.getItem(profile.key+'-conflict-backup')||localStorage.getItem(profile.key+'-cloud-backup');if(copy)downloadData(copy,'devlingo-conflict-recovery.json');else alert('No conflict recovery copy is saved on this device.')}};
+  async function signOut(){if(!account)return;if(authBusy)return;if (profile?.record.dirty&&!confirm('Unsynced progress will remain on this device. Sign out?'))return;const {error}=await client.auth.signOut({scope:'local'});if(error){status='Could not sign out';paint()}else await queueAccount(null)}
+  return {signOut,schedule,downloadConflictBackup:()=>{if(!profile)return;const copy=localStorage.getItem(profile.key+'-conflict-backup')||localStorage.getItem(profile.key+'-cloud-backup');if(copy)downloadData(copy,'devlingo-conflict-recovery.json');else alert('No conflict recovery copy is saved on this device.')}};
 })();

@@ -1,0 +1,23 @@
+const skins=['Studio','Grove','Orbit'],modes=['Device','Light','Dark']
+function applyLook(){
+ const root=document.documentElement
+ root.dataset.skin=localStorage.getItem('dl-look')||skins[0]
+ const m=localStorage.getItem('dl-mode')||'Device'
+ root.dataset.mode=m==='Device'?(matchMedia('(prefers-color-scheme: dark)').matches?'Dark':'Light'):m
+}
+applyLook()
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',applyLook)
+function choose(key,value){
+ localStorage.setItem('dl-'+key,value);applyLook();preferences()
+}
+function preferences(){
+ if(!accountAccess)return renderSignIn()
+ view='preferences'
+ const picker=(key,items)=>items.map(item=>`<button class="choice" aria-pressed="${(localStorage.getItem('dl-'+key)||items[0])===item}" onclick="choose('${key}','${item}')">${key==='look'?'<i class="'+item+'"></i>':''}${item}</button>`).join('')
+ main.innerHTML=`<section class=quiz><div class=box><h2>Settings</h2><h3>Theme</h3><div class=choices>${picker('look',skins)}</div><h3>Appearance</h3><div class=choices>${picker('mode',modes)}</div><button class=secondary onclick="settings()">Topic subscriptions</button><button class=secondary onclick="backupSettings()">Backup & restore</button>${authRequired?'<button class=secondary onclick="accountPanel()">Account</button>':''}<button class=primary onclick="render()">Dashboard</button></div></section>`
+}
+function accountPanel(){
+ if(!accountAccess)return renderSignIn()
+ view='account'
+ main.innerHTML='<section class=quiz><div class=box><h2>Account</h2><p>Your study history is saved automatically.</p><button class=secondary onclick="DevLingoCloud.signOut()">Sign out</button><button class=primary onclick="preferences()">Settings</button></div></section>'
+}

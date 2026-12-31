@@ -70,7 +70,7 @@ async function harness({session=null,verified=token,verifyError=null,sendError=n
   const listen=(k,v)=>{const before=events[k];events[k]=async()=>{await before?.();await v();};};
   const document={head,hidden,addEventListener:listen,querySelector:q=>q==='main'?main:null,getElementById:id=>id==='cloudPanel'?panel:nav[id]??(nav[id]=new Element('button')),createElement:tag=>new Element(tag)};
   const context=vm.createContext({document,localStorage:storage,sessionStorage:sessionStore,crypto:webcrypto,history:{replaceState:(a,b,target)=>{requests.push(['scrub',target])}},window:{navigator:{standalone},addEventListener:listen,DEVLINGO_CONFIG:{url:project,key:'sb_publishable_test'},supabase},location:{origin,pathname:'/',href:url},console,confirm:()=>false,alert(){},art(){},setTimeout,clearTimeout,setInterval(){},URL,Blob});
-  for(const f of ['bank.js','storage.js','app.js','cloud-sync.js','handoff.js','cloud-ui.js'])vm.runInContext(source(f),context,{filename:f});
+  for(const f of ['bank.js','learning.js','storage.js','app.js','cloud-sync.js','handoff.js','cloud-ui.js'])vm.runInContext(source(f),context,{filename:f});
   await flush();await flush();
   const byId=id=>find(panel,n=>n.id===id),button=txt=>find(panel,n=>n.tag==='button'&&n.textContent===txt),form=()=>find(panel,n=>n.tag==='form');
   return {byId,button,form,main,storage,requests,nav,events,persisted:()=>persisted,

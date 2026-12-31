@@ -6,9 +6,9 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 // Read precisely the same bank that the browser executes.
-const source = readFileSync(path.resolve(__dirname, '../dist/bank.js'), 'utf8');
+const source = readFileSync(path.resolve(__dirname, '../dist/bank.js'), 'utf8')+'\n'+ readFileSync(path.resolve(__dirname, '../dist/learning.js'), 'utf8');
 const {bank,topics,bankById} = vm.runInNewContext(source+'\n;({bank,topics,bankById})');
-const prefixes = ['java','node','python','spring','sql','dsa','design'];
+const prefixes = ['java','node','python','spring','sql','dsa','design','network','offense','defense'];
 const normalized = s => s.trim().replace(/\s+/g, ' ');
 
 test('every subject contains at least 100 distinct answerable cards', () => {
