@@ -11,10 +11,10 @@ function memory(data={}) {const m=new Map(Object.entries(data));return {getItem:
 function legacy(overrides={}){return {days:{'2026-12-29':{score:4}},cards:{0:{level:2,due:'2027-01-03'},83:{level:0,due:'2026-12-31'}},enabled:[0,1,2,3,4],...overrides};}
 const id = i => S.LEGACY_IDS[i];
 
-test('immutable legacy question IDs, ten expanded tracks and a complete migration map',()=>{
-  assert.ok(bank.length>=700);assert.equal(topics.length,10);assert.equal(new Set(bank.map(q=>q[7])).size,bank.length);
+test('immutable legacy question IDs, fifteen expanded tracks and a complete migration map',()=>{
+  assert.ok(bank.length>=700);assert.equal(topics.length,15);assert.equal(new Set(bank.map(q=>q[7])).size,bank.length);
   assert.deepEqual(plain(bank.slice(0,84).map(q=>q[7])),S.LEGACY_IDS);
-  for(let i=0;i<10;i++) assert.ok(bank.filter(q=>q[0]===i).length>=100);
+  for(let i=0;i<15;i++) assert.ok(bank.filter(q=>q[0]===i).length>=100);
   for(const q of bank){assert.equal(q.length,8);assert.equal(new Set(q.slice(3,6)).size,3);assert.ok(q[1]&&q[3]&&q[6]);}
 });
 test('migrate all 84 numeric cards, first-attempt history, and pending/missed queue',()=>{
@@ -56,8 +56,8 @@ test('one selected subject: same-day resume, two misses on one card, first-attem
  assert.match(a.html(),/All 5 complete/);assert.equal(a.run('db.days[today].score'),4);assert.deepEqual(a.run('db.days[today].rounds'),{0:4});assert.equal(a.run('db.cards["'+first+'"].level'),0);assert.equal(a.run('streak()'),1);
  a.run('start(0)');finish(a);assert.equal(a.run('Object.keys(db.days).length'),1);assert.equal(a.run('db.days[today].score'),4);
 });
-test('every selected subject requires its own distinct five-question round; 1-10 subjects',()=>{
- for(let i=1;i<=10;i++){
+test('every selected subject requires its own distinct five-question round; 1-15 subjects',()=>{
+ for(let i=1;i<=15;i++){
   const a=app(memory());a.run('setDailyTopics(Array.from({length:'+i+'},(_,i)=>i))');
   assert.match(a.html(),new RegExp('0 of '+i+' daily topics complete'));
   for(let t=0;t<i;t++){
@@ -135,7 +135,7 @@ test('production waits for verified account before showing history, practice or 
 
 test('beginner entry, delayed reviews and progression through every stage for all topics',()=>{
  const a=app(memory())
- for(let t=0;t<10;t++){
+ for(let t=0;t<15;t++){
   const ids=a.run('lessonQueue('+t+',{},today)')
   assert.deepEqual(a.run(JSON.stringify(ids)+'.map(k=>syllabus[k].stage)'),[0,0,0,0,0])
   assert.deepEqual(a.run('Array.from(new Set(bank.filter(q=>q[0]==='+t+').map(q=>syllabus[q[7]].stage))).sort()'),[0,1,2,3,4])
@@ -146,8 +146,8 @@ test('beginner entry, delayed reviews and progression through every stage for al
 test('all tracks teach prerequisites, revisit misses and end with a graded scenario',()=>{
  const a=app(memory())
  assert.doesNotMatch(a.html(),/Advanced practice/)
- a.run('settings()');assert.doesNotMatch(a.html(),/checkbox/);assert.equal(a.html().match(/class=subscription /g).length,10)
- for(let t=0;t<10;t++){
+ a.run('settings()');assert.doesNotMatch(a.html(),/checkbox/);assert.equal(a.html().match(/class=subscription /g).length,15)
+ for(let t=0;t<15;t++){
   const path=a.run('bank.filter(q=>q[0]==='+t+').map(q=>[q[7],syllabus[q[7]].stage,syllabus[q[7]].order]).sort((a,b)=>a[1]-b[1]||a[2]-b[2])')
   const cards={}
   for(let stage=0;stage<=4;stage++){
@@ -161,4 +161,15 @@ test('all tracks teach prerequisites, revisit misses and end with a graded scena
   }
   assert.match(path.at(-1)[0],/\.3000$/)
  }
+})
+test('new decks stay optional, completion is per unique answered card, and saved progress reloads',()=>{
+ const m=memory(),a=app(m)
+ assert.deepEqual(a.run('db.enabled'),[0,1,2,3,4,5,6])
+ assert.equal(a.run('completion(14)'),'0')
+ a.run('setDailyTopics([14]);start()');finish(a)
+ assert.equal(a.run('completion(14)'),'4.9')
+ assert.equal(app(m).run('completion(14)'),'4.9')
+ a.run('for(const q of bank.filter(q=>q[0]===14))db.cards[q[7]]={level:1,due:today}')
+ assert.equal(a.run('completion(14)'),'100')
+ assert.match(a.run('topicCard(14)'),/100%/)
 })

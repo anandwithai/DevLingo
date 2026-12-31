@@ -1,6 +1,6 @@
 # DevLingo
 
-A lightweight daily programming-revision app: five questions per selected subject, ten subjects, immediate explanations, spaced review and a simple streak. No points, leagues or AI API required. Account sign-in is mandatory on production; local development without a configured backend remains offline-only.
+A lightweight daily programming-revision app: five questions per selected subject, fifteen subjects, immediate explanations, spaced review and a simple streak. No points, leagues or AI API required. Account sign-in is mandatory on production; local development without a configured backend remains offline-only.
 
 ## Run locally
 
@@ -16,8 +16,8 @@ The `dist/` folder is a standalone, buildless web app. Deploy that folder on a s
 
 ## Features and data
 
-- 1,167 question variants across ten tracks. The original 717 are preserved. The seven original tracks add 20 prompts each. Basic Networking, Offensive Security (assessment governance), and Defensive Security each cover 25 concepts in four formats. Each track finishes with a graded real-world scenario in the normal review queue.
-- Choose Studio, Grove, Orbit, Mono or Air Force Blue and device, light or dark appearance under Settings. Sign out under Settings → Account → Sign out.
+- 1,672 question variants across fifteen tracks. The original 717 are preserved. The seven original tracks add 20 prompts each. Basic Networking, Offensive Security (assessment governance), and Defensive Security each cover 25 concepts in four formats. Music Theory, Mathematics, Morse Code, Astronomy and Electronics are opt-in decks of 101 cards each. Deck percentages count distinct questions answered correctly, including successful retries. Repeat reviews cannot increase coverage. Morse listening examples use locally generated single-frequency signals. Each track finishes with a graded real-world scenario in the normal review queue.
+- Choose Studio, Grove, Orbit, Mono, Air Force Blue or Origami and device, light or dark appearance under Settings. Sign out under Settings → Account → Sign out.
 - New material follows five stages. A round reserves up to three places for due cards and two for new material, then fills from either group. Every topic starts with its own foundations. Complete the current stage and revisit missed cards successfully before moving on. Existing saved rounds remain resumable.
 - Complete one five-question round for every selected daily topic to earn today's streak credit. Mistakes retry until correct; only first attempts affect the score. Extra practice never advances streak credit.
 - Choose the daily topics shown on your dashboard. Unselected topics remain available for optional practice. Once a daily round starts, the required subject list is locked for that day; preference changes take effect tomorrow. Due questions are prioritized. A completed subject may be practiced again without earning duplicate streak credit.

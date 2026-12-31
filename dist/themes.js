@@ -1,4 +1,4 @@
-const skins=['Studio','Grove','Orbit','Mono','Airfield'],modes=['Device','Light','Dark']
+const skins=['Studio','Grove','Orbit','Mono','Airfield','Origami'],modes=['Device','Light','Dark']
 function applyLook(){
  const root=document.documentElement
  root.dataset.skin=localStorage.getItem('dl-look')||skins[0]

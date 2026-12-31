@@ -268,3 +268,151 @@ challenges.forEach(([task,guide],i)=>{
  const row=[i,task+' Which approach would you choose?','',...decisions[i],guide,id]
  bank.push(row);bankById[id]=row;syllabus[id]={stage:4,order:999}
 })
+
+// Additional decks are opt-in. Topic IDs are stable across devices and restores.
+topics.push('Music Theory','Mathematics','Morse Code','Astronomy','Electronics')
+prefixes.push('music','math','morse','space','electronics')
+primers.push(
+ 'Pitch describes how high or low a sound is. Rhythm is the pattern of sounds and rests. The beat is the steady pulse, tempo sets its speed, and dynamics describe loudness.',
+ 'Start with whole numbers. Multiply and divide before adding and subtracting. A fraction divides the top number by the bottom number. A percentage is a fraction out of 100.',
+ 'A dot lasts one unit and a dash lasts three. Leave one unit between signals within a letter, three between letters and seven between words. Start with E (.), T (-), I (..), A (.-) and N (-.).',
+ 'Gravity holds planets in orbit around stars. A moon orbits a planet or another small body. Rotation means spinning, while revolution means traveling around another object.',
+ 'Voltage is a difference in electrical potential. Current measures the flow of charge. Resistance opposes current. A closed circuit provides a continuous path for current.'
+)
+register(10,1000,0,`
+Pitch~How high or low a sound seems~What changes when a ukulele string is tightened and sounds higher?~Increasing frequency raises this property.
+Beat~The regular pulse underlying a piece~What are you tracking when you tap a steady pulse under an irregular rhythm?~Several sounds can occur during one pulse.
+Tempo~The speed of the underlying pulse~What changes when a metronome goes from 60 to 80 BPM?~BPM counts beats per minute.
+Rhythm~The arrangement of durations and silences in time~What changes if you rearrange short and long sounds while keeping the pulse steady?~A pattern can change without changing speed.
+Dynamics~Variations in loudness~What are you controlling when you strum more softly at the same speed?~Volume and pitch are separate properties.
+Semitone~The distance of one adjacent fret on a standard ukulele~What interval separates C and C sharp?~Twelve equal steps span an octave in equal temperament.
+Whole tone~A distance of two semitones~What interval separates C and the D immediately above it?~Move two adjacent fret positions along one string.
+Octave~An interval corresponding to a doubling of frequency~Which interval connects A at 220 Hz to A at 440 Hz?~The letter name repeats in a new register.
+Rest~A notated duration of silence~Which symbol tells a player to remain silent for a measured duration?~Count through the silence to stay in time.
+Time signature~A notation describing the meter of a measure~What is the name of the 3/4 marking at the beginning of a score?~In 3/4 each bar holds three quarter-note beats.
+Major third~An interval of four semitones spelled across three letter names~What interval runs upward from C to E in the same octave?~Count the steps without counting the starting note.
+Minor third~An interval of three semitones spelled across three letter names~What interval runs upward from C to E flat?~Lowering the upper note of a major third by a semitone makes this interval.
+Perfect fifth~A seven-semitone interval spanning five letter names~What is the ascending interval from C to the nearest G?~This interval appears above the root in major and minor triads.
+Major triad~A root, major third and perfect fifth~How would you classify the isolated chord C E G?~Its third is four semitones above the root.
+Minor triad~A root, minor third and perfect fifth~How would you classify the isolated chord C E flat G?~The lowered third distinguishes it from the major chord on the same root.
+Root position~A chord with its root in the bass~How is a C major triad arranged when C is the lowest pitch?~The order of higher voices does not affect the inversion.
+First inversion~A chord with its third in the bass~What position is a C major triad in when E is lowest?~The bass note alone determines this inversion.
+Second inversion~A chord with its fifth in the bass~What position is a C major triad in when G is lowest?~The chord still has C as its root.
+Diminished triad~A triad built from two stacked minor thirds~How would you classify an isolated B D F chord?~Its fifth lies six semitones above the root.
+Augmented triad~A triad built from two stacked major thirds~How would you classify an isolated C E G sharp chord?~Its fifth is raised a semitone from a perfect fifth.
+Relative minor~A minor key sharing a key signature with a given major key~How is A minor related to C major?~They have different tonal centers.
+Parallel minor~A minor key with the same tonic as a given major key~How is C minor related to C major?~Their tonal centers match while their key signatures differ.
+Transposition~Moving all pitches by the same interval~What operation changes the key while preserving interval relationships?~Preserve distances rather than absolute pitches.
+Syncopation~Emphasis on normally weak beats or subdivisions~What rhythmic effect comes from accenting offbeats while the meter stays fixed?~The underlying pulse continues.
+Polyrhythm~Simultaneous contrasting rhythmic divisions of the same span~What describes three evenly spaced pulses against two over the same duration?~The cycles meet at their shared boundary.`,[0,1,2,3])
+register(13,1000,0,`
+Star~A luminous body like the Sun powered during its main sequence by nuclear fusion~What kind of object is the Sun?~Hydrogen fusion supplies the Sun’s energy.
+Planet~A large rounded body like Earth orbiting a star and dominating its orbital neighborhood~How is Earth classified in the solar system?~Planets generally shine in visible light by reflection.
+Natural satellite~A naturally occurring body orbiting a planet or smaller body~What is Earth’s Moon in relation to Earth?~Many planets have multiple moons.
+Rotation~Spinning around an internal axis~What causes the daily alternation of daylight and darkness on Earth?~One solar day takes about 24 hours.
+Revolution~One trip around another body~Which motion takes Earth about a year to complete around the Sun?~Axial tilt changes how sunlight falls during this trip.
+Astronomical unit~A length close to the mean Earth–Sun distance~Which unit puts Earth roughly one unit from the Sun?~It is convenient for solar system distances.
+Light-year~The distance light travels through vacuum in one year~Which length unit directly expresses a year of light travel?~It measures distance even though its name includes time.
+Galaxy~A gravitationally bound system of stars, gas and other matter~What kind of system is the Milky Way?~Our solar system is just one small part of it.
+Nebula~An interstellar cloud of gas or dust~What term describes the Orion cloud where new stars form?~Some glow and others block background light.
+Asteroid~A small rocky or metallic solar system body orbiting the Sun~What type of object is Vesta in the belt between Mars and Jupiter?~Many have irregular shapes.
+Solar eclipse~The Moon passing between an observer on Earth and the Sun and obscuring it~What event can cast the Moon’s shadow on Earth?~It requires alignment at new moon.
+Lunar eclipse~The Moon passing through Earth’s shadow~What event may turn the full Moon reddish as it crosses our planet’s shadow?~Earth’s atmosphere bends some sunlight into the shadow.
+Parallax~An apparent positional shift caused by changing viewpoint~What effect lets us estimate nearby stellar distances from observations six months apart?~Closer stars show larger angular shifts.
+Transit~The passage of a smaller body across the visible face of a larger one~What is Venus crossing the visible disk of the Sun called?~A similar alignment can reveal an exoplanet through a dip in brightness.
+Axial tilt~The inclination of a planet’s spin axis from the perpendicular to its orbital plane~What primarily explains opposite seasons in Earth’s two hemispheres?~It changes daylight length and the angle of sunlight.
+Perihelion~The point in a solar orbit nearest the Sun~Where does a comet in an elliptical solar orbit move fastest?~A body speeds up as it approaches the Sun.
+Aphelion~The point in a solar orbit farthest from the Sun~Where is the Sun’s apparent diameter smallest along Earth’s orbit?~Greater distance reduces apparent size.
+Eccentricity~A measure of how far an orbit departs from circular shape~What orbital parameter is zero for a circle?~A bound ellipse has a value below one.
+Inclination~An orbital plane’s angle relative to a reference plane~What orbital parameter distinguishes an equatorial orbit from a polar one?~The reference plane must be specified.
+Escape speed~Minimum initial speed to escape a body’s gravity without further propulsion in an ideal two-body model~What speed threshold corresponds to zero total orbital energy?~It decreases with increasing distance from the body.
+White dwarf~A compact stellar remnant supported by electron degeneracy pressure~What remnant is the Sun expected to leave after shedding its outer layers?~It cools slowly after fusion ends.
+Neutron star~An extremely dense stellar remnant composed largely of neutrons~What kind of compact star can appear as a radio pulsar?~Rotation can sweep a narrow beam across Earth.
+Event horizon~A boundary beyond which outward signals cannot escape to distant observers~What marks the point of no return around a black hole?~It is a causal boundary rather than a solid surface.
+Gravitational lensing~Bending of light paths by mass and spacetime curvature~What effect can make multiple images of one background galaxy?~The distortion can reveal otherwise invisible mass.
+Cosmological redshift~Stretching of light wavelengths due to cosmic expansion~What effect moves distant galaxy spectral lines to longer wavelengths as the universe expands?~Compare observed wavelengths with laboratory values.`,[0,1,2,3])
+register(14,1000,0,`
+Voltage~Electric potential difference measured in volts~What does a voltmeter measure between two points?~Each volt is one joule per coulomb.
+Current~Rate of flow of electric charge~What quantity is measured in amperes?~One ampere is one coulomb per second.
+Resistance~Opposition to current measured in ohms~What property of an ideal resistor equals voltage divided by current?~At fixed voltage, increasing this quantity reduces current.
+Closed circuit~A continuous conducting path around a loop~What circuit condition lets a simple battery and lamp conduct through a complete path?~Opening a switch breaks the path.
+Power~The rate at which energy is transferred~What electrical quantity is expressed in watts?~For steady DC multiply voltage by current.
+Resistor~A passive component that provides a chosen resistance~Which component is commonly placed in series with a small LED to limit current?~The voltage across it sets its current through Ohm’s law.
+Capacitor~A component storing energy in an electric field~Which part can briefly supply charge during a sudden demand near a microcontroller?~An ideal capacitor resists sudden changes of voltage.
+Inductor~A component storing energy in a magnetic field~What component opposes a sudden change in current through its winding?~Changing current induces a voltage.
+Diode~A device that conducts much more readily in one direction~Which two-terminal device is commonly used for rectification?~Forward conduction differs from reverse behavior.
+Transistor~A semiconductor device used as a controlled switch or amplifier~Which device lets a small control signal govern a larger load current?~Select its type and ratings for the application.
+Series circuit~An arrangement with one shared path for current~What arrangement makes the same current pass through two successive resistors?~Series resistances add.
+Parallel circuit~An arrangement with branches across the same pair of nodes~What arrangement gives two resistors the same voltage across them?~Branch currents add at a junction.
+Voltage divider~A circuit taking an output from a point between series impedances~What simple resistor network halves an unloaded DC voltage using equal resistances?~A connected load can alter the output ratio.
+Pull-up resistor~A weak connection to the positive logic supply~What gives an open switch input a default high state?~A closed switch to ground can override it.
+Pull-down resistor~A weak connection to the ground reference~What keeps a disconnected digital input at a defined low state?~It helps prevent a floating input.
+GPIO~A programmable general-purpose digital pin~What microcontroller feature can read a button or drive a logic signal?~Software configures its direction and mode.
+ADC~Conversion of analog voltage to a digital number~What peripheral lets a microcontroller sample a potentiometer voltage?~Resolution and reference voltage determine ideal step size.
+PWM~Periodic switching with a variable fraction of on time~What technique dims an LED by changing duty cycle?~Average delivered power changes with the on fraction.
+UART~An asynchronous serial interface with transmit and receive lines~Which interface can send debug text with a shared baud rate and no separate clock?~Peers need compatible framing.
+I²C~A two-wire addressed bus with shared data and clock lines~Which common sensor bus uses SDA and SCL?~Devices share lines and are selected by address.
+SPI~A clocked peripheral interface often using separate data lines and chip selects~Which interface commonly uses SCLK, MOSI, MISO and CS?~Check the clock phase and polarity of both endpoints.
+Debouncing~Filtering rapid transitions from a mechanical contact~What technique prevents one button press from being counted several times?~A short stable period distinguishes a real change from chatter.
+Decoupling~Providing local charge storage near a supply pin to reduce voltage disturbances~Why place a small capacitor very close to a digital IC’s supply pins?~Short connections limit parasitic inductance.
+Interrupt~An event that requests immediate processor attention outside the normal execution flow~What allows a pin transition to request service without constant polling?~Keep handlers short and defer lengthy work.
+Watchdog timer~A timer that triggers recovery if software stops servicing it~What mechanism can reset a microcontroller after its program hangs?~Service it only when required tasks are healthy.`,[0,1,2,3])
+function addExercise(t,n,stage,question,right,wrong1,wrong2,note,code=''){
+ const id=prefixes[t]+'.'+n
+ const item=[t,question,code,String(right),String(wrong1),String(wrong2),note,id]
+ bank.push(item);bankById[id]=item;syllabus[id]={stage,order:n}
+}
+// Five sets of four skills, each with five numerical examples.
+for(let j=1;j<=5;j++){
+ const x=j+2,y=j+6
+ const task=(skill,...args)=>addExercise(11,1000+skill*5+j,Math.floor(skill/4),...args)
+ task(0,'What is '+y+' + '+x+'?',y+x,y-x,y+x+1,'Start at '+y+' and count forward '+x+' places.')
+ task(1,'Subtract '+x+' from '+(y+j)+'.',y+j-x,y+j+x,y+j-x+1,'Subtracting moves left on the number line.')
+ task(2,'What is '+x+' × '+y+'?',x*y,x+y,x*(y-1),'Add '+y+' to itself '+x+' times.')
+ task(3,'Evaluate '+x+' + 3 × '+y+'.',x+3*y,(x+3)*y,x+3+y,'Do the multiplication first, then add '+x+'.')
+ task(4,'What is one third of '+(3*y)+'?',y,y*3-3,y*9,'Divide into three equal shares.')
+ task(5,'What is '+(10*j)+'% of '+(10*y)+'?',j*y,10*y-j,j*y*10,'Multiply by '+j+'/10 because percent means per hundred.')
+ task(6,'A mix contains red and blue in a 2 to 3 ratio. If there are '+(2*x)+' red pieces, how many are blue?',3*x,2*x,5*x,'Each part represents '+x+' pieces. Blue has three parts.')
+ task(7,'What is the mean of '+x+', '+(x+3)+' and '+(x+6)+'?',x+3,x+2,3*x+9,'Add the three values and divide by three.')
+ task(8,'Solve 2x + 3 = '+(2*y+3)+'.',y,2*y,y+3,'Subtract three from both sides and divide by two.')
+ task(9,'If f(x) = x² − 1, what is f('+x+')?',x*x-1,(x-1)**2,x*x+1,'Square the input first and subtract one.')
+ task(10,'A right triangle has legs '+3*j+' and '+4*j+'. How long is the hypotenuse?',5*j,7*j,25*j*j,'The Pythagorean theorem gives the square root of the sum of the squared legs.')
+ task(11,'A line passes through (0, 1) and (2, '+(2*x+1)+'). What is its slope?',x,2*x,x+1,'Divide the change in height by the change in horizontal position.')
+ task(12,'What is log₂('+2**x+')?',x,x+1,x-1,'Find the exponent that turns 2 into '+2**x+'.')
+ task(13,'A fair coin is flipped '+x+' times. What is the probability of all heads?','1/'+2**x,'1/'+x,'1/'+(2**x-1),'Multiply one half by itself once for each independent flip.')
+ task(14,'How many pairs can be chosen from '+y+' people if order does not matter?',y*(y-1)/2,y*(y-1),y*y,'Choose two distinct people in order, then divide by two to remove duplicate orderings.')
+ task(15,'Find the dot product of ('+x+', 2) and (3, '+y+').',3*x+2*y,3*x+y,x+2+3+y,'Multiply corresponding components and add the results.')
+ task(16,'Find the derivative of f(t) = t² at t = '+x+'.',2*x,x*x,x,'The power rule gives a rate of change of 2t.')
+ task(17,'What is the area under y = 2x from 0 to '+y+'?',y*y,2*y*y,2*y,'Use the triangle area formula with base '+y+' and height '+2*y+'.')
+ task(18,'A geometric series starts at '+y+' and halves forever. What is its sum?',2*y,y,3*y,'Divide the first term by one minus the common ratio of one half.')
+ task(19,'A process adds '+x+' items with probability 0.5 and removes '+(x-2)+' otherwise. What is the expected net change?',1,2,-1,'Weight both signed outcomes equally. Their sum is 2, so the mean is 1.')
+}
+const morseLetters='ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'
+const morseTable=Object.fromEntries(morseLetters.split('').map((c,i)=>[c,'.- -... -.-. -.. . ..-. --. .... .. .--- -.- .-.. -- -. --- .--. --.- .-. ... - ..- ...- .-- -..- -.-- --.. ----- .---- ..--- ...-- ....- ..... -.... --... ---.. ----.'.split(' ')[i]]))
+const encodeMorse=s=>s.split('').map(c=>morseTable[c]).join(' ')
+const signals={}
+const symbols='ETIANMSURWDKGOHVFLPJBXCYZQ1234567890'
+for(let n=0;n<symbols.length;n++){
+ const c=symbols[n],a=symbols[(n+1)%symbols.length],b=symbols[(n+2)%symbols.length]
+ const stage=n<6?0:n<14?1:n<26?2:3,pattern=morseTable[c]
+ addExercise(12,1000+n,stage,'Which character is this?',c,a,b,c+' is '+pattern+'. Read each group from left to right.',pattern)
+ addExercise(12,1200+n,stage,'Which signal represents '+c+'?',pattern,morseTable[a],morseTable[b],c+' is '+pattern+'. Compare the lengths and order of the signals.')
+ signals['morse.'+(1000+n)]=pattern
+}
+;['dot duration','dash duration','gap within a character','gap between letters','gap between words'].forEach((name,i)=>{
+ const v=[1,3,1,3,7][i]
+ addExercise(12,1100+i,0,'How many dot units make up the '+name+'?',v,...[1,3,7].filter(n=>n!==v),'A dot takes one unit and a dash three. Gaps are one, three and seven units respectively.')
+})
+const words='HI GO IT ON UP AT KEY CAT SUN MAP SKY SEA FOX RUN RED BLUE STAR JAVA DATA CODE NODE RADIO LIGHT'.split(' ')
+words.forEach((word,i)=>{
+ const signal=encodeMorse(word)
+ addExercise(12,1400+i,4,'Decode these letter groups.',word,word.split('').reverse().join(''),word.slice(0,-1)+'Z','Read each space as a letter boundary. '+word.split('').map(c=>c+' '+morseTable[c]).join(', ')+'.',signal)
+ signals['morse.'+(1400+i)]=signal
+})
+;[
+ [10,'A ukulele player moves every fretted note up two frets on the same strings. What changes?','All notes rise by a whole tone and the intervals stay the same','Every interval doubles','Only the rhythm changes','Each fret adds one semitone. Adding the same two semitones preserves relative distances.'],
+ [11,'A price increases by 20% and then falls by 20%. What is the net change?','4% decrease','No change','4% increase','Start at 100. The increase gives 120 and the decrease removes 24, leaving 96.'],
+ [12,'A dot lasts 80 ms. How long should the silence between words be?','560 ms','240 ms','80 ms','A word gap lasts seven dot units, so multiply 80 by seven.'],
+ [13,'Two stars have the same luminosity. One is three times farther away. With no absorption, how bright does it appear relative to the closer one?','One ninth','One third','One sixth','Light spreads over an area proportional to distance squared. Tripling distance divides flux by nine.'],
+ [14,'An ESP32 button sometimes counts one press three times. What should you try first?','Require a stable input state before counting a new press','Increase the polling rate and count every transition','Use a higher-resolution ADC','Mechanical contacts can bounce. A brief stability check prevents counting the extra transitions.']
+].forEach(([t,...data])=>addExercise(t,3000,4,...data))

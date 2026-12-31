@@ -8,7 +8,7 @@ const vm = require('node:vm');
 // Read precisely the same bank that the browser executes.
 const source = readFileSync(path.resolve(__dirname, '../dist/bank.js'), 'utf8')+'\n'+ readFileSync(path.resolve(__dirname, '../dist/learning.js'), 'utf8');
 const {bank,topics,bankById} = vm.runInNewContext(source+'\n;({bank,topics,bankById})');
-const prefixes = ['java','node','python','spring','sql','dsa','design','network','offense','defense'];
+const prefixes = ['java','node','python','spring','sql','dsa','design','network','offense','defense','music','math','morse','space','electronics'];
 const normalized = s => s.trim().replace(/\s+/g, ' ');
 
 test('every subject contains at least 100 distinct answerable cards', () => {
@@ -43,3 +43,15 @@ test('original 84 question rows remain unchanged, including IDs, code, and choic
   const actualHash = createHash('sha256').update(JSON.stringify(bank.slice(0,84))).digest('hex');
   assert.equal(actualHash, historicalHash);
 });
+test('international Morse table, audio prompts and word boundaries',()=>{
+ const {morseTable,signals,encodeMorse}=vm.runInNewContext(source+'\n;({morseTable,signals,encodeMorse})')
+ const tree=['','E','T','I','A','N','M','S','U','R','W','D','K','G','O','H','V','F','','L','','P','J','B','X','C','Y','Z','Q']
+ for(const [i,ch] of tree.entries())if(ch) assert.equal(morseTable[ch],(i+1).toString(2).slice(1).replaceAll('0','.').replaceAll('1','-'))
+ for(let i=0;i<10;i++)assert.equal(morseTable[i],i<=5?'.'.repeat(i)+'-'.repeat(5-i):'-'.repeat(i-5)+'.'.repeat(10-i))
+ assert.equal(encodeMorse('SOS'),'... --- ...')
+ assert.equal(new Set(Object.values(morseTable)).size,36)
+ for(const [id,pattern] of Object.entries(signals)){
+  assert.equal(pattern,encodeMorse(bankById[id][3]))
+  assert.equal(bankById[id][2],pattern)
+ }
+})
