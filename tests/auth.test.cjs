@@ -26,13 +26,13 @@ function find(node,predicate){
   for(const child of node.children){const f=find(child,predicate);if(f)return f;}
 }
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
-async function harness({session=null,verified=token,verifyError=null,sendError=null,rejectUser=false}={}){
+async function harness({session=null,verified=token,verifyError=null,sendError=null,rejectUser=false,sendWait=null}={}){
   const main=new Element('main'),panel=new Element('div'),head=new Element('head'),nav={},storage=memory(),requests=[],events={};
   let persisted=session,onAuth;
   const real={
     auth:{
       async getSession(){return {data:{session:persisted}}},
-      async signInWithOtp(params){requests.push(['request',plain(params)]);return {error:sendError}},
+      async signInWithOtp(params){requests.push(['request',plain(params)]);if(sendWait)await sendWait;return {error:sendError}},
       async getUser(){requests.push(['getUser']);return rejectUser?{error:{code:'bad_jwt'}}:{data:{user:persisted?.user}}},
       async setSession(params){requests.push(['install',plain(params)]);persisted=verified;onAuth?.('SIGNED_IN',persisted);return {data:{session:persisted}}},
       async signOut(){requests.push(['signOut']);persisted=null;onAuth?.('SIGNED_OUT',null);return {error:null}},
@@ -134,4 +134,26 @@ test('existing sessions still open on reload after server verification, and sign
   const h=await harness({session:token});assert.equal(h.loggedIn(),true);assert.match(h.main.innerHTML,/Today’s review/);
   assert.equal(h.requests[0][0],'getUser');await h.button('Sign out').click();await flush();
   assert.equal(h.loggedIn(),false);assert.match(h.main.innerHTML,/Sign in to DevLingo/);
+});
+
+test('Send mail displays a rotating busy indicator and prevents duplicate clicks until response',async()=>{
+  let finish;
+  const sendWait=new Promise(resolve=>{finish=resolve;});
+  const h=await harness({sendWait,sendError:{status:429}});
+  const original=h.button('Send authentication email'),form=h.form();
+  h.byId('signin-email').value=email;
+  const request=form.submit();
+  await flush();
+  assert.equal(form['aria-busy'],'true');
+  assert.equal(original['data-loading'],'true');
+  assert.equal(original.disabled,true);
+  assert.match(h.message(),/Sending authentication email/);
+  await form.submit();
+  assert.equal(h.requests.filter(r=>r[0]==='request').length,1);
+  finish();await request;
+  assert.equal(form['aria-busy'],'false');
+  assert.equal(original['data-loading'],'false');
+  assert.equal(original.disabled,false);
+  assert.match(h.message(),/Email sending limit/);
+  assert.match(source('index.html'),/@keyframes devlingo-spin/);
 });

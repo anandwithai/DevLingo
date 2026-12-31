@@ -35,9 +35,15 @@ const DevLingoCloud = (() => {
     const submit=document.createElement('button');submit.type='submit';submit.className='auth-submit';submit.textContent=label;
     return {form,submit};
   }
-  function setAuthBusy(form,busy) {
+  function setAuthBusy(form,busy,trigger=null) {
     authBusy=busy;
-    for(const control of form.querySelectorAll('button,input'))control.disabled=busy;
+    form.setAttribute('aria-busy',String(busy));
+    const controls=Array.from(form.querySelectorAll('button,input'));
+    const loadingButton=trigger||controls.find(control=>control.type==='submit');
+    for(const control of controls){
+      control.disabled=busy;
+      if(control.type==='button'||control.type==='submit')control.setAttribute('data-loading',String(busy&&control===loadingButton));
+    }
   }
   function limited(error) {
     return error?.status===429 || /rate_limit/.test(error?.code||'');
@@ -98,9 +104,9 @@ const DevLingoCloud = (() => {
       try{await verifier.auth.dispose()}catch{}
     }
   }
-  async function requestEmail(email,form) {
+  async function requestEmail(email,form,trigger=null) {
     if(authBusy)return;
-    authEmail=email;setAuthBusy(form,true);setAuthMessage('Sending authentication email…');
+    authEmail=email;setAuthBusy(form,true,trigger);setAuthMessage('Sending authentication email…');
     try{
       const {error}=await client.auth.signInWithOtp({email:authEmail,options:{emailRedirectTo:location.origin+location.pathname}});
       if(error)throw error;
@@ -129,7 +135,7 @@ const DevLingoCloud = (() => {
       if(pasteLink){secret.inputMode='url';secret.maxLength=4096;}
       else{secret.inputMode='numeric';secret.pattern='[0-9]{6}';secret.maxLength=6;}
       const toggle=button(pasteLink?'Enter a one-time code instead':'Email contains a link instead? Paste it here',()=>setMode(pasteLink?'verify':'paste-link'));
-      const resend=button('Resend authentication email',()=>requestEmail(authEmail,form));
+      const resend=button('Resend authentication email',()=>requestEmail(authEmail,form,resend));
       form.append(submit,toggle,resend,button('Change email address',()=>setMode('email')));
       const guide=document.createElement('p');
       guide.textContent=pasteLink?'Press and hold the sign-in link in your email, choose Copy Link, then paste it here. Do not open the link first. You’ll stay in this app.':'Enter the six-digit code from the email to sign in here, without leaving DevLingo. If the email contains a link rather than a code, use the paste-link option below.';
@@ -165,7 +171,7 @@ const DevLingoCloud = (() => {
     guide.textContent='Get a one-time authentication email and verify it here. There’s no need to leave the home-screen app.';
     form.addEventListener('submit',async e=>{
       e.preventDefault();if(authBusy)return;
-      await requestEmail(email.value.trim(),form);
+      await requestEmail(email.value.trim(),form,submit);
     });
     authBox.append(guide,form,statusMessage);setAuthMessage(authMessage);
   }
