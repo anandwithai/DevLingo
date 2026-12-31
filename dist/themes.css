@@ -48,7 +48,11 @@ progress,input{accent-color:var(--accent)}
 .option span{display:block;text-align:left}
 .option.yes{background:color-mix(in srgb,#31cb89 16%,var(--card));border-color:#269e69}
 .option.no{background:color-mix(in srgb,#ef7056 17%,var(--card));border-color:#df674a}
-.option:hover,.topic:hover{border-color:var(--accent)}
+/* Touch taps may keep :hover active after the view changes. */
+@media (hover: hover) and (pointer: fine){
+  button:enabled:hover{filter:brightness(.88)}
+  .option:enabled:hover,.topic:enabled:hover{border-color:var(--accent)}
+}
 pre,pre code{font:15px/1.7 ui-monospace,SFMono-Regular,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
 pre{background:#10192a;border:1px solid #344160;color:#e5ecff}
 .keyword{color:#bcacff;font-weight:700}.literal{color:#ffca8b}.stage{margin-top:24px}.stage+h2{margin-top:8px}
