@@ -16,9 +16,21 @@ function completed(day,score=4){const p=fresh();p.days[day]={score};return p}
 test('progress syncs to another device, including cards and same-day unfinished run',async()=>{
  const a=setup(),b=setup(),r=remote();
  const p=completed('2026-12-29');p.cards['java.01']={level:1,due:'2027-01-02'};
- p.run={day:'2026-12-30',daily:true,q:['java.02','java.03','java.04','java.05'],count:1,miss:['java.01'],order:[3,4,5]};
+ p.goal={day:'2026-12-30',topics:[2,0],rounds:{2:4}};
+ p.run={day:'2026-12-30',daily:true,topic:0,q:['java.02','java.03','java.04','java.05'],count:1,miss:['java.01'],order:[3,4,5]};
  a.save(p);assert.equal(await a.synchronize(r),'synced');assert.equal(a.record.revision,1);
  assert.equal(await b.synchronize(r),'downloaded');assert.deepEqual(b.record.progress,p);
+ // Complete the last topic on device B and see the earned day on device A.
+ const complete=copy(p);complete.days['2026-12-30']={score:5,rounds:{0:5,2:4}};delete complete.run;delete complete.goal;
+ b.save(complete);assert.equal(await b.synchronize(r),'synced');assert.equal(await a.synchronize(r),'downloaded');assert.deepEqual(a.record.progress,complete);
+});
+test('v3 cached account progress and remote history migrate to v4 without losing old data',async()=>{
+ const m=memory(),key='devlingo-account-v1:u1',p={version:3,days:{'2026-12-29':{score:4}},cards:{'java.01':{level:2,due:'2027-01-03'}},enabled:[0,2]};
+ m.setItem(key,JSON.stringify({revision:2,dirty:false,progress:p}));
+ const a=setup(m);assert.equal(a.record.progress.version,4);assert.deepEqual(a.record.progress.days,p.days);assert.deepEqual(JSON.parse(m.getItem(key+'-pre-v4-backup')),p);
+ const b=setup();
+ assert.equal(await b.synchronize({read:async()=>({revision:2,progress:p})}),'downloaded');
+ assert.deepEqual(b.record.progress,a.record.progress);
 });
 test('offline changes survive reload and sync later; accounts have isolated caches',async()=>{
  const m=memory(),a=setup(m),r=remote();a.save(completed('2026-12-30'));

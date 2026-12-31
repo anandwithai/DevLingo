@@ -9,7 +9,11 @@ const DevLingoSync = (() => {
       this.existed = raw !== null;
       this.record = raw ? JSON.parse(raw) : {revision:0,dirty:false,progress:fresh()};
       if (!Number.isSafeInteger(this.record.revision) || this.record.revision < 0 || typeof this.record.dirty !== 'boolean') throw Error('Account cache is invalid.');
-      this.record.progress = normalize(this.record.progress);
+      const originalProgress = this.record.progress;
+      this.record.progress = normalize(originalProgress);
+      if (originalProgress.version !== this.record.progress.version && storage.getItem(this.key+'-pre-v4-backup')===null) {
+        storage.setItem(this.key+'-pre-v4-backup',JSON.stringify(originalProgress));
+      }
       this.remote = null;
     }
     store(next) {

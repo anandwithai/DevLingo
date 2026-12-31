@@ -7,7 +7,7 @@ function setAccountAccess(allowed){
   for(const id of ['home','historyBtn','backupBtn'])document.getElementById(id).hidden=!accountAccess;
   if(!accountAccess){session=undefined;db=undefined;loadError='';renderSignIn();}
 }
-function renderSignIn(){view='signin';main.innerHTML='<section class="hero signin-hero"><div class=tag>Daily programming recall</div><h1>Sign in to DevLingo</h1><p>Use your email to sign in before starting a review. Your streak, history and practice progress will follow your account across devices.</p><p><small>Open the sign-in link we send to your email. No password needed.</small></p></section>';}
+function renderSignIn(){view='signin';main.innerHTML='<section class="hero signin-hero"><div class=tag>Daily programming recall</div><h1>Sign in to DevLingo</h1><p>Use your email to sign in before starting a review. Your streak, history and practice progress will follow your account across devices.</p><p><small>Enter the one-time code from your email or paste the sign-in link without opening it. You can sign in directly from this app.</small></p></section>';}
 function save(){if(!accountAccess)return false;try{DevLingoStorage.persist(progressStorage,db,bank);return true}catch(e){loadError='Progress could not be saved. Download a backup before leaving.';renderRecovery();return false}}
 function downloadData(data,name){const blob=new Blob([data],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
 function exportProgress(){if(!accountAccess)return renderSignIn();try{downloadData(JSON.stringify(DevLingoStorage.normalize(db,bank),null,2),'devlingo-progress-'+date()+'.json')}catch(e){alert('Could not export: '+e.message)}}
@@ -23,41 +23,71 @@ const icons=[
 '<g stroke="#526fc1" stroke-width="2.5" fill="#e6edff"><path d="M4 8V28C4 36 32 36 32 28V8Z"/><ellipse cx="18" cy="8" rx="14" ry="5"/><path d="M4 18C4 26 32 26 32 18"/></g>']
 icons.push('<path stroke="#8652ba" stroke-width="3" d="M18 7V16H6V28M18 16H30V28"/><g fill="#8652ba"><circle cx="18" cy="7" r="6"/><circle cx="6" cy="28" r="6"/><circle cx="30" cy="28" r="6"/></g>','<g stroke="#c66a1b" stroke-width="3"><rect x="3" y="3" width="30" height="11" rx="3"/><rect x="3" y="21" width="30" height="11" rx="3"/><path d="M8 9H13M8 27H13"/></g>')
 const logo=i=>'<svg width="36" height="36" viewBox="0 0 36 36" fill="none">'+icons[i]+'</svg>', flame='<svg width="42" height="50" viewBox="0 0 42 50"><path fill="#ff762f" d="M20 1C21 18 9 14 11 26Q6 24 6 17C-6 36 8 48 21 48S48 35 35 14Q36 23 31 24Q35 12 20 1"/><path fill="#ffcd58" d="M21 23C20 30 11 32 13 40S31 49 30 37Q29 31 21 23"/></svg>'
+const hasRound=(rounds,t)=>Object.prototype.hasOwnProperty.call(rounds,t)
 function streak(){let n=0,i=db.days[today]?0:1;while(db.days[date(-i++)])n++;return n}
-function week(){let start=-((new Date().getDay()+6)%7);return `<div class="box week"><div class=big>${flame}<div><strong>${streak()} day streak</strong><br><small>${db.days[today]?'Today is complete':streak()?'Keep it going today':'Start your streak today'}</small></div></div><div class=days>${Array.from({length:7},(_,i)=>{let d=date(start+i);return `<div class="day ${d===today?'now':''} ${db.days[d]?'done':''}">${fmt(d,{weekday:'short'})}<b>${db.days[d]?'✓':+d.slice(-2)}</b></div>`}).join('')}</div></div>`}
-function render(page='today'){
-if(!accountAccess)return renderSignIn();if(loadError)return renderRecovery();view=page;today=date();if(db.run?.day!==today)delete db.run
-home.className=page==='today'?'on':'';historyBtn.className=page==='history'?'on':''
-if(page==='history'){let dates=Object.keys(db.days).sort().reverse();main.innerHTML='<h2>Review history</h2>'+week()+'<div class=box><h2>Daily sessions</h2>'+ (dates.map(d=>`<div class="row line"><strong>${fmt(d,{dateStyle:'medium'})}</strong><small>${db.days[d].score}/5 first try</small></div>`).join('')||'<p>Finish your first daily review to see it here.</p>')+'</div>';return}
-let done=db.days[today],run=db.run
-main.innerHTML=`<section class=hero><canvas width=180 height=110></canvas><div class=tag>${fmt(today,{weekday:'long',month:'long',day:'numeric'})}</div><h1>${done?'Review complete':"Today’s review"}</h1><p>${done?done.score+'/5 correct on your first try':run?run.count+' of 5 concepts complete':'5 questions &nbsp; · &nbsp; '+Math.min(5,db.enabled.length)+' topic'+(db.enabled.length===1?'':'s')+' &nbsp; · &nbsp; ~5 min'}</p><button class=primary onclick="start()">${done?'Practice more':run?'Resume review':'Start review'}</button></section>${week()}<div class=row><h2>Practice by topic</h2><button class=link onclick="settings()">☷ &nbsp; Daily topics</button></div><div class=grid>${topics.map((t,i)=>{let n=bank.filter(b=>b[0]===i&&db.cards[b[7]]).length;return `<button class=topic onclick="start(${i})">${logo(i)}<strong>${t}</strong><small>${n} / ${bank.filter(q=>q[0]===i).length} reviewed</small><i><span style="width:${100*n/bank.filter(q=>q[0]===i).length}%"></span></i></button>`}).join('')}</div>`;art()
+function week(){let start=-((new Date().getDay()+6)%7);return `<div class="box week"><div class=big>${flame}<div><strong>${streak()} day streak</strong><br><small>${db.days[today]?'Today is complete':streak()?'Finish all daily topics to keep it going':'Complete all daily topics to start your streak'}</small></div></div><div class=days>${Array.from({length:7},(_,i)=>{let d=date(start+i);return `<div class="day ${d===today?'now':''} ${db.days[d]?'done':''}">${fmt(d,{weekday:'short'})}<b>${db.days[d]?'✓':+d.slice(-2)}</b></div>`}).join('')}</div></div>`}
+function dailyTopics(){return db.goal?.topics||(db.days[today]?.rounds?Object.keys(db.days[today].rounds).map(Number):db.enabled)}
+function dailyRounds(){return db.goal?.rounds||db.days[today]?.rounds||{}}
+function lockGoal(){if(!db.goal&&!db.days[today])db.goal={day:today,topics:[...db.enabled],rounds:{}}}
+function scoreText(day){return day.rounds?Object.values(day.rounds).reduce((a,b)=>a+b,0)+'/'+(5*Object.keys(day.rounds).length)+' first try':day.score+'/5 first try'}
+function topicCard(i,required=false){
+  const n=bank.filter(b=>b[0]===i&&db.cards[b[7]]).length,total=bank.filter(q=>q[0]===i).length;
+  const completed=required&&hasRound(dailyRounds(),i),active=required&&db.run?.topic===i,waiting=required&&!completed&&!active&&!!db.run;
+  return `<button class="topic ${completed?'topic-done':''}" onclick="start(${i})" ${waiting?'disabled':''}>${logo(i)}<strong>${topics[i]}</strong>${required?`<span class="topic-status ${completed?'topic-status-done':''}">${completed?'✓ Done today':active?'Resume · '+db.run.count+'/5':waiting?'Finish current round first':'5 questions pending'}</span>`:''}<small>${n} / ${total} reviewed</small><i><span style="width:${100*n/total}%"></span></i></button>`
 }
-function settings(){if(!accountAccess)return renderSignIn();view='settings';main.innerHTML=`<section class=quiz><div class=box><h2>Daily topics</h2><p>Choose at least one topic. If you pick more than five, the mix rotates after each completed day. Changes apply to your next new review.</p>${topics.map((t,i)=>`<label class="row line">${t}<input type=checkbox value=${i} ${db.enabled.includes(i)?'checked':''} onchange="apply.disabled=!document.querySelector('input:checked')"></label>`).join('')}<button class=primary id=apply onclick="db.enabled=Array.from(document.querySelectorAll('input:checked'),x=>+x.value);if(save())render()">Save topics</button></div></section>`}
+function render(page='today'){
+if(!accountAccess)return renderSignIn();if(loadError)return renderRecovery();view=page;today=date();if(db.run?.day!==today)delete db.run;if(db.goal?.day!==today)delete db.goal;
+home.className=page==='today'?'on':'';historyBtn.className=page==='history'?'on':''
+if(page==='history'){let dates=Object.keys(db.days).sort().reverse();main.innerHTML='<h2>Review history</h2>'+week()+'<div class=box><h2>Daily sessions</h2>'+ (dates.map(d=>`<div class="row line"><div><strong>${fmt(d,{dateStyle:'medium'})}</strong>${db.days[d].rounds?`<br><small>${Object.keys(db.days[d].rounds).length} topics completed</small>`:''}</div><small>${scoreText(db.days[d])}</small></div>`).join('')||'<p>Finish all your daily topics to see the day here.</p>')+'</div>';return}
+let done=db.days[today],run=db.run,selected=dailyTopics(),completed=Object.keys(dailyRounds()).length,legacyDone=done&&!done.rounds;
+main.innerHTML=`<section class=hero><canvas width=180 height=110></canvas><div class=tag>${fmt(today,{weekday:'long',month:'long',day:'numeric'})}</div><h1>${done?'Review complete':"Today’s review"}</h1><p>${done?'Streak earned · '+scoreText(done):completed+' of '+selected.length+' daily topics complete · '+((selected.length-completed)*5-(run?.topic!==undefined?run.count:0))+' questions left'}</p>${!legacyDone?`<progress class="daily-progress" aria-label="Daily topics completed" value=${completed} max=${selected.length}></progress>`:''}<button class=primary onclick="start()">${done?'Practice more':run?'Resume review':completed?'Next daily topic':'Start review'}</button></section>${week()}<div class=row><h2>${legacyDone?'Practice by topic':'Your daily topics'}</h2><button class=link onclick="settings()">☷ &nbsp; Daily topics</button></div><div class=grid>${(legacyDone?topics.map((_,i)=>i):selected).map(i=>topicCard(i,!legacyDone)).join('')}</div>${!legacyDone&&selected.length<topics.length?`<div class="row extra-heading"><h2>Extra practice</h2><small>Optional · no streak credit</small></div><div class=grid>${topics.map((_,i)=>i).filter(i=>!selected.includes(i)).map(i=>topicCard(i)).join('')}</div>`:''}`;art()
+}
+function settings(){if(!accountAccess)return renderSignIn();view='settings';main.innerHTML=`<section class=quiz><div class=box><h2>Daily topics</h2><p>Finish one five-question round in every selected topic to earn your daily streak. Choose at least one topic. ${db.goal||db.run||db.days[today]?'Today’s topics are locked. Changes apply tomorrow.':'You can change your selection before you begin today.'}</p>${topics.map((t,i)=>`<label class="row line">${t}<input type=checkbox value=${i} ${db.enabled.includes(i)?'checked':''} onchange="apply.disabled=!document.querySelector('input:checked')"></label>`).join('')}<button class=primary id=apply onclick="setDailyTopics(Array.from(document.querySelectorAll('input:checked'),x=>+x.value))">Save topics</button></div></section>`}
+function setDailyTopics(selection){if(!accountAccess)return renderSignIn();if(today!==date()){today=date();delete db.run;delete db.goal;}if(!selection.length||selection.some(t=>!Number.isInteger(t)||t<0||t>=topics.length)||new Set(selection).size!==selection.length)return;if(db.run)lockGoal();db.enabled=[...selection];if(save())render()}
 function shuffle(a){for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 function start(t){
 if(!accountAccess)return renderSignIn();if(today!==date())return render()
-let daily=t===undefined&&!db.days[today],ts=t===undefined?db.enabled:[t],pool=shuffle(bank.map(q=>q[7])).sort((a,b)=>priority(a)-priority(b))
+const done=db.days[today],required=dailyTopics(),rounds=dailyRounds()
+let daily=!done&&(t===undefined||(required.includes(t)&&!hasRound(rounds,t)));
+if(daily){
+  lockGoal();
+  // A daily run is resumable, even if it was a mixed-topic run in an older
+  // release. Finish it first; legacy mixed work does not satisfy a new topic.
+  if(db.run){session=db.run;view='quiz';if(save())question();return}
+  if(t===undefined)t=db.goal.topics.find(i=>!hasRound(db.goal.rounds,i));
+}
+const ts=t===undefined?db.enabled:[t],pool=shuffle(bank.map(q=>q[7])).sort((a,b)=>priority(a)-priority(b))
 function priority(i){let c=db.cards[i];return !c?1:c.due<=today?0:2+c.level}
-let q=Array.from({length:5},(_,j)=>pool.splice(pool.findIndex(i=>bankById[i][0]===ts[(j+5*(1+Object.keys(db.days).length))%ts.length]),1)[0])
-session=(daily&&db.run)||{day:today,daily,q,count:0,miss:[],order:shuffle([3,4,5])}
-if(daily)db.run=session
+let q=Array.from({length:5},(_,j)=>pool.splice(pool.findIndex(i=>bankById[i][0]===ts[j%ts.length]),1)[0])
+session={day:today,daily,q,count:0,miss:[],order:shuffle([3,4,5])}
+if(daily){session.topic=t;db.run=session}
 view='quiz';if(!save())return;question()
 }
 const esc=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
 function question(){
 if(!accountAccess||!session)return render();let s=session,b=bankById[s.q[0]],a=s.answer
-main.innerHTML=`<div class=quiz><div class=row><b>${s.daily?'Daily review':'Extra practice'} · ${s.count}/5 complete</b><button class=link onclick="render()">${s.daily?'Save & exit':'Exit practice'}</button></div><progress aria-label="Review progress" value=${s.count} max=5></progress><section class=box><div class=big>${logo(b[0])}<strong>${topics[b[0]]}</strong>${s.miss.includes(s.q[0])?'<small>Retry</small>':''}</div><h2>${esc(b[1])}</h2>${b[2]?'<pre>'+esc(b[2]).replaceAll('|','\n')+'</pre>':''}${s.order.map((v,i)=>`<button class="option ${a?v===3?'yes':v===a?'no':'':''}" onclick="answer(${v})" ${a?'disabled':''}><b>${'ABC'[i]}</b>${esc(b[v])}</button>`).join('')}${a?`<div class=feedback role=status><strong>${a===3?'Correct':'Try this again in a moment'}</strong><p>${esc(b[6])}</p></div><button class=primary onclick="advance()">${s.count===4&&a===3?'Finish session':'Continue'}</button>`:''}</section></div>`
+main.innerHTML=`<div class=quiz><div class=row><b>${s.daily?(s.topic===undefined?'Previous review':topics[s.topic]+' daily round'):'Extra practice'} · ${s.count}/5 complete</b><button class=link onclick="render()">${s.daily?'Save & exit':'Exit practice'}</button></div><progress aria-label="Review progress" value=${s.count} max=5></progress><section class=box><div class=big>${logo(b[0])}<strong>${topics[b[0]]}</strong>${s.miss.includes(s.q[0])?'<small>Retry</small>':''}</div><h2>${esc(b[1])}</h2>${b[2]?'<pre>'+esc(b[2]).replaceAll('|','\n')+'</pre>':''}${s.order.map((v,i)=>`<button class="option ${a?v===3?'yes':v===a?'no':'':''}" onclick="answer(${v})" ${a?'disabled':''}><b>${'ABC'[i]}</b>${esc(b[v])}</button>`).join('')}${a?`<div class=feedback role=status><strong>${a===3?'Correct':'Try this again in a moment'}</strong><p>${esc(b[6])}</p></div><button class=primary onclick="advance()">${s.count===4&&a===3?'Finish session':'Continue'}</button>`:''}</section></div>`
 }
-function answer(v){if(!accountAccess||!session)return render();if(date()!==today)return render();let s=session;s.answer=v;if(v!==3&&!s.miss.includes(s.q[0]))s.miss.push(s.q[0]);if(save())question()}
+function answer(v){if(!accountAccess||!session||!session.q.length)return render();if(date()!==today)return render();let s=session;if(s.answer!==undefined||![3,4,5].includes(v))return;s.answer=v;if(v!==3&&!s.miss.includes(s.q[0]))s.miss.push(s.q[0]);if(save())question()}
 function advance(){
 if(!accountAccess||!session)return render();if(date()!==today)return render()
-let s=session,i=s.q.shift()
+let s=session;if(s.answer===undefined||!s.q.length)return;let i=s.q.shift()
 if(s.answer===3){s.count++;let level=s.miss.includes(i)?0:Math.min(5,(db.cards[i]?.level||0)+1);db.cards[i]={level,due:date([1,3,7,14,30,60][level])}}else s.q.push(i)
 delete s.answer;s.order=shuffle([3,4,5])
 if(s.q.length){if(save())question();return}
 let score=5-s.miss.length
-if(s.daily){db.days[today]={score};delete db.run}
-if(!save())return;view='result';main.innerHTML=`<div class=box><div class=tag>${s.daily?'Daily review':'Extra practice'}</div><h1>All 5 complete</h1><p>${score}/5 correct on your first try. ${score<5?'You corrected every miss.':'Perfect recall.'}</p><button class=primary onclick="render()">Back to today</button></div>${week()}`
+if(s.daily){
+  if(s.topic!==undefined){
+    db.goal.rounds[s.topic]=score;
+    if(db.goal.topics.every(t=>hasRound(db.goal.rounds,t))){
+      db.days[today]={score:DevLingoStorage.roundScore(db.goal.rounds),rounds:{...db.goal.rounds}};delete db.goal;
+    }
+  }
+  delete db.run
+}
+if(!save())return;view='result';
+const complete=!!db.days[today],remaining=s.daily&&!complete?db.goal.topics.length-Object.keys(db.goal.rounds).length:0;
+main.innerHTML=`<div class=box><div class=tag>${s.daily?(s.topic===undefined?'Previous review':topics[s.topic]+' daily round'):'Extra practice'}</div><h1>All 5 complete</h1><p>${score}/5 correct on your first try. ${score<5?'You corrected every miss.':'Perfect recall.'}</p>${s.daily?`<p><strong>${complete?'All daily topics complete. Streak earned!':remaining+' daily topic'+(remaining===1?'':'s')+' left to earn today’s streak.'}</strong></p>`:''}${s.daily&&!complete?'<button class=primary onclick="start()">Next daily topic</button><button class=link onclick="render()">Back to today</button>':'<button class=primary onclick="render()">Back to today</button>'}</div>${week()}`
 }
 window.addEventListener('storage',e=>{if(e.key===key)location.reload()})
 setInterval(()=>{if(today!==date())render()},10000)

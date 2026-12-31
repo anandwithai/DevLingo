@@ -1,10 +1,10 @@
 # DevLingo
 
-A lightweight daily programming-revision app: five questions, seven subjects, immediate explanations, spaced review and a simple streak. No points, leagues or AI API required. Account sign-in is mandatory on production; local development without a configured backend remains offline-only.
+A lightweight daily programming-revision app: five questions per selected subject, seven subjects, immediate explanations, spaced review and a simple streak. No points, leagues or AI API required. Account sign-in is mandatory on production; local development without a configured backend remains offline-only.
 
 ## Run locally
 
-Requires Python 3 for the local static server. Node.js 18+ is only required for tests.
+Requires Python 3 for the local static server. Node.js 22+ is required for tests and the production build.
 
 ```bash
 npm start
@@ -16,10 +16,10 @@ The `dist/` folder is a standalone, buildless web app. Deploy that folder on a s
 
 ## Features and data
 
-- Java, Node.js, Python, Spring Boot, SQL, DSA and System Design: 84 initial reviewed prompts with explanations.
-- Complete five questions for today's streak credit. Mistakes retry until correct; only first attempts affect the score. Extra practice never advances streak credit.
-- Select the topics you want to review. Due questions are prioritized; missed topics can be revisited as extra practice.
-- **Backup** downloads your versioned progress JSON, including same-day unfinished sessions. Restore validates the file and asks before replacing the local profile. Existing numeric-index Daily Stack data on the same browser origin is migrated to stable question IDs and retained as a recovery copy before writing the new schema.
+- 717 questions with explanations across seven tracks: Java (100), Node.js (101), Python (103), Spring Boot (100), SQL (103), DSA (101), and System Design (109). The original 84 question IDs remain unchanged.
+- Complete one five-question round for every selected daily topic to earn today's streak credit. Mistakes retry until correct; only first attempts affect the score. Extra practice never advances streak credit.
+- Choose the daily topics shown on your dashboard. Unselected topics remain available for optional practice. Once a daily round starts, the required subject list is locked for that day; preference changes take effect tomorrow. Due questions are prioritized. A completed subject may be practiced again without earning duplicate streak credit.
+- **Backup** downloads your versioned progress JSON, including the daily topic goal, finished rounds and any same-day unfinished round. Existing historical streak credit is retained. Restore validates the file and asks before replacing the local profile. Existing numeric-index Daily Stack data on the same browser origin is migrated to stable question IDs and retained as a recovery copy before writing the new schema.
 - Legacy guest progress stays in the browser until explicitly imported. Production requires email sign-in, which provides a separate account profile, saves it on the device and synchronizes it with a private database row. Export a backup before clearing site data or migrating origins; existing guest progress may be imported into a new account or restored from backup.
 
 ## Structure
@@ -29,14 +29,14 @@ The `dist/` folder is a standalone, buildless web app. Deploy that folder on a s
 - `dist/storage.js`: validated versioned storage, legacy migration, restore and backup
 - `dist/app.js`: scheduling, practice flow, streak/history and backup UI
 - `dist/art.js`: original dashboard artwork
-- `dist/cloud-sync.js` and `dist/cloud-ui.js`: versioned account sync and email-link sign-in
+- `dist/cloud-sync.js` and `dist/cloud-ui.js`: versioned account sync and in-app passwordless authentication
 - `supabase/migrations/`: authenticated per-account progress storage
 - `tests/`: migration and review-flow regression tests (Node built-in test runner)
 - `plan.md`: original development roadmap
 
 ## Roadmap
 
-M0 (seven-track prototype) and M1 (stable IDs and portable progress) form this initial repository release. M2 adds authenticated progress sync. Production sign-in is mandatory. Future milestones: concept-tagged alternate recall, more questions and typed practice. See `plan.md` for scope and exit checks.
+M0 (seven-track prototype) and M1 (stable IDs and portable progress) form this initial repository release. M2 adds authenticated progress sync. Production sign-in is mandatory. Future milestones: concept-tagged alternate recall and typed practice. See `plan.md` for scope and exit checks.
 
 ## OpenShift deployment
 
@@ -60,10 +60,10 @@ The repository includes `vercel.json`; import the GitHub repository as a Vercel 
 
 To turn on cross-device progress:
 
-1. Create a Supabase project on its free plan. Apply `supabase/migrations/20261230_progress.sql` exactly once.
-2. In Supabase Authentication, enable email sign-in, set the Site URL to the Vercel production URL, and allow that exact HTTPS URL as a redirect. The app uses email sign-in links; the default Supabase sign-in email limits apply.
+1. Create a Supabase project on its free plan. Apply the files in `supabase/migrations/` in chronological order, each exactly once. The daily-subject migration accepts v3 and v4 progress and rejects a downgrade once v4 is stored.
+2. In Supabase Authentication, enable email sign-in, set the Site URL to the Vercel production URL, and allow that exact HTTPS URL as a redirect. The app supports in-app code verification and clipboard-based sign-in links. Supabase default email limits apply. Sending a numeric code requires both Magic link or OTP and Confirm sign up email templates to contain `{{ .Token }}`; newer free projects cannot change templates without a custom SMTP sender or Send Email hook. While using the built-in sender, copy the original sign-in link instead, then paste it into DevLingo. The app exchanges its one-time token hash directly with the configured Supabase project; it does not open the URL.
 3. In Vercel project settings, set `SUPABASE_URL` to the HTTPS Supabase project URL and `SUPABASE_PUBLISHABLE_KEY` to its public publishable key. Never use a secret key or service-role key in the frontend. Redeploy.
-4. Open the production URL, sign in with email, finish a daily session, sign in on another device and confirm the same review history and streak.
+4. Open the production URL, request an authentication email, and either enter its code or copy and paste the sign-in link into the app without opening it. The session remains in the current browser or standalone home-screen app. Ordinary clickable email links still work in the receiving browser. Finish a daily session and confirm the same history and streak on another device.
 
 The public browser client uses the authenticated user's session and database row-level security. All writes go through a compare-and-swap database function; conflicting device copies require a choice before replacing data. The local cache is account-specific, and unsynced changes are retained offline. Explicit sign-out returns to the sign-in screen; do not sign in to a shared browser without trusting that device. The offline-only OpenShift container continues to work independently of Vercel.
 
