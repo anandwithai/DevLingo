@@ -1,6 +1,6 @@
 {
   "name": "devlingo",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "private": true,
   "description": "Daily programming recall with optional cross-device progress sync",
   "scripts": {

@@ -7,6 +7,8 @@ const DevLingoCloud = (() => {
   const S = DevLingoStorage;
   let client, account, profile, busy=false, queued=false, status='Connecting…', generation=0;
   let changeQueue=Promise.resolve(), authMode='email', authMessage='', authEmail='', authBusy=false, authKey='', verifyingAccount=false;
+  const H=typeof DevLingoHandoff==='undefined'?null:DevLingoHandoff;
+  let pending=null,polling=false;
   const normalize = value => S.normalize(value,bank);
   const guestStorage = localStorage;
   // Sync status updates must not replace an authentication field while someone is typing.
@@ -21,6 +23,7 @@ const DevLingoCloud = (() => {
   function setAuthMessage(text) {authMessage=text;statusMessage.textContent=text;statusMessage.hidden=!text;}
   function setMode(mode, email=authEmail) {
     if(authBusy)return;
+    if(mode==='email'&&pending)cancelPending();
     authMode=mode;authEmail=email;setAuthMessage('');paint();
   }
   function field(form, {id,label,name,type,autocomplete,value='',required=true}) {
@@ -64,7 +67,7 @@ const DevLingoCloud = (() => {
     const redirect=url.searchParams.get('redirect_to');
     if(redirect!==null){
       const target=new URL(redirect);
-      if(target.origin!==location.origin||target.pathname!==location.pathname||target.username||target.password||target.search||target.hash)throw Error('Invalid sign-in link');
+      if(target.origin!==location.origin||target.pathname!==location.pathname||target.username||target.password||target.hash||[...target.searchParams.keys()].some(k=>!['handoff','sb_flow_id'].includes(k))|| (target.searchParams.has('handoff')&&!H?.hex.test(target.searchParams.get('handoff'))))throw Error('Invalid sign-in link');
     }
     const tokenHash=url.searchParams.get('token'), type=url.searchParams.get('type');
     if(!['magiclink','signup','email'].includes(type)||!/^(?:pkce_)?[a-f0-9]{56}$/.test(tokenHash||''))throw Error('Invalid sign-in link');
@@ -82,7 +85,10 @@ const DevLingoCloud = (() => {
     try{
       const {data,error}=await verifier.auth.verifyOtp(credentials);
       if(error)throw error;
-      const verified=data?.session;
+      await installVerified(data?.session,expectedEmail,verifier);
+    }finally{try{await verifier.auth.dispose()}catch{}}
+  }
+  async function installVerified(verified,expectedEmail,verifier){
       if(!verified?.user || verified.user.email?.toLowerCase()!==expectedEmail.toLowerCase()){
         if(verified)try{await verifier.auth.signOut({scope:'local'})}catch{}
         throw {code:'email_mismatch'};
@@ -97,20 +103,65 @@ const DevLingoCloud = (() => {
       }
       // Same verified account transition as auth events; no redirect or reload.
       await queueAccount(installed.session.user);
+      await cancelPending();
+  }
+  async function cancelPending(){
+    const p=pending;pending=null;H?.forget();
+    if(p&&H)try{await H.rpc(config,'cancel',{p_id:p.id,p_secret:p.secret})}catch{}
+  }
+  async function pollHandoff(){
+    if(!pending||polling||authBusy||account||document.hidden)return;
+    if(pending.expires<=Date.now()){await cancelPending();authKey='';paint();setAuthMessage('Sign-in request expired. Request a fresh email.');return;}
+    const p=pending;polling=true;
+    let verifier,exchanging=false;
+    try{
+      const code=await H.rpc(config,'take',{p_id:p.id,p_secret:p.secret});
+      if(!code||pending!==p||authBusy||!H.uuid.test(code))return;
+      exchanging=true;authBusy=true;setAuthMessage('Finishing sign-in on this device…');
+      verifier=H.pkce(config,p);
+      const {data,error}=await verifier.auth.exchangeCodeForSession(code);
+      if(error)throw error;
+      await installVerified(data?.session,p.email,verifier);
+    }catch(error){
+      if(exchanging){await cancelPending();setAuthMessage('Could not finish sign-in. Request a fresh email or use the code option.');}
     }finally{
-      // The pinned Supabase SDK provides dispose() to clear background work.
-      // Do not sign out the successful temporary session: its tokens were
-      // transferred to the real client, and signing out would revoke them.
-      try{await verifier.auth.dispose()}catch{}
+      if(verifier)try{await verifier.auth.dispose()}catch{}
+      polling=false;if(exchanging)authBusy=false;
     }
+  }
+  function showCallback(cb){
+    panel.replaceChildren();const message=document.createElement('p');message.setAttribute('role','status');
+    main.innerHTML='<section class="hero signin-hero"><h1>Confirm DevLingo sign-in</h1><p>Only confirm if you personally requested this sign-in on your own device. If not, close this page.</p></section>';
+    panel.append(message);
+    if(cb.invalid){message.textContent='This sign-in link is invalid or expired. Return to the app and request another email.';return;}
+    message.textContent='Match this confirmation code to your original DevLingo app: '+H.codeMatch(cb.id);
+    const approve=button('Confirm sign-in on requesting device',async()=>{
+      if(approve.disabled)return;approve.disabled=true;
+      try{if(!await H.rpc(config,'publish',{p_id:cb.id,p_code:cb.code}))throw Error();cb.code='';message.textContent='Confirmed. Return to the original DevLingo app (or tab) to finish signing in.';approve.hidden=true;}
+      catch{message.textContent='Confirmation unavailable or expired. Return to the original app and request a new email.';approve.hidden=true;}
+    });panel.append(approve);
   }
   async function requestEmail(email,form,trigger=null) {
     if(authBusy)return;
     authEmail=email;setAuthBusy(form,true,trigger);setAuthMessage('Sending authentication email…');
     try{
-      const {error}=await client.auth.signInWithOtp({email:authEmail,options:{emailRedirectTo:location.origin+location.pathname}});
+      let sender=client,redirect=location.origin+location.pathname,verifier;
+      if(H){
+        await cancelPending();
+        try{
+          pending=H.fresh(authEmail);
+          if(!await H.rpc(config,'create',{p_id:pending.id,p_secret:pending.secret}))throw Error('Relay unavailable');
+          sender=verifier=H.pkce(config,pending);
+          redirect=H.redirect(location.origin,location.pathname,pending.id);
+        }catch{await cancelPending();}
+      }
+      let error;
+      try{({error}=await sender.auth.signInWithOtp({email:authEmail,options:{emailRedirectTo:redirect}}));}
+      finally{if(verifier)try{await verifier.auth.dispose()}catch{}}
+      if(error)await cancelPending();
+
       if(error)throw error;
-      if(authMode!=='paste-link')authMode='verify';setAuthMessage('Check your email. Enter the one-time code below, or copy the sign-in link without opening it.');
+      if(authMode!=='paste-link')authMode='verify';setAuthMessage(pending?'Open the email link and confirm code '+H.codeMatch(pending.id)+', then return here.':'Check your email. Enter the one-time code below, or copy the sign-in link without opening it.');
       paint();
     }catch(error){
       setAuthMessage(limited(error)?'Email sending limit reached. Wait before requesting another message.':'Could not send the authentication email. Check your connection and try again.');
@@ -137,8 +188,9 @@ const DevLingoCloud = (() => {
       const toggle=button(pasteLink?'Enter a one-time code instead':'Email contains a link instead? Paste it here',()=>setMode(pasteLink?'verify':'paste-link'));
       const resend=button('Resend authentication email',()=>requestEmail(authEmail,form,resend));
       form.append(submit,toggle,resend,button('Change email address',()=>setMode('email')));
+      if(pending)form.append(button('Cancel waiting for email link',()=>{if(authBusy)return;cancelPending();authKey='';paint();setAuthMessage('Link sign-in cancelled. You can request a fresh email.');}));
       const guide=document.createElement('p');
-      guide.textContent=pasteLink?'Press and hold the sign-in link in your email, choose Copy Link, then paste it here. Do not open the link first. You’ll stay in this app.':'Enter the six-digit code from the email to sign in here, without leaving DevLingo. If the email contains a link rather than a code, use the paste-link option below.';
+      guide.textContent=pasteLink?'Press and hold the sign-in link in your email, choose Copy Link, then paste it here. Do not open the link first. You’ll stay in this app.':pending?'Open the sign-in link from your email. If another browser opens, confirm the matching code and return here. A six-digit code, if present, also works.':'Enter the six-digit code from the email to sign in here, without leaving DevLingo. If the email contains a link rather than a code, use the paste-link option below.';
       form.addEventListener('submit',async e=>{
         e.preventDefault();if(authBusy)return;
         const expected=authEmail;
@@ -255,9 +307,25 @@ const DevLingoCloud = (() => {
     paint();
     try{
       await new Promise((resolve,reject)=>{const s=document.createElement('script');s.src='supabase.js';s.onload=resolve;s.onerror=reject;document.head.append(s)});
+      const cb=H&&H.callback(location.href);
+      if(cb){
+        history.replaceState(null,'',location.origin+location.pathname);
+        const p=H.load();
+        if(cb.invalid||p?.id!==cb.id){showCallback(cb);return;}
+        try{if(!await H.rpc(config,'publish',{p_id:cb.id,p_code:cb.code}))throw Error();}
+        catch{showCallback({invalid:true});return;}
+      }
       client=window.supabase.createClient(config.url,config.key);
       const {data,error}=await client.auth.getSession();if(error)throw error;
       await setAccount(data.session?.user||null);
+      if(H){
+        pending=account?null:H.load();if(account)H.forget();
+        if(pending){authEmail=pending.email;authMode='verify';setAuthMessage('Open the email link and confirm code '+H.codeMatch(pending.id)+', then return here.');paint();}
+        setInterval(pollHandoff,4000);
+        window.addEventListener('focus',pollHandoff);
+        document.addEventListener('visibilitychange',pollHandoff);
+        await pollHandoff();
+      }
       client.auth.onAuthStateChange((event,s)=>{
         if(event==='TOKEN_REFRESHED'||((authBusy||verifyingAccount)&&!account))return;
         // A local verification attempt checks the requested email before
