@@ -84,3 +84,11 @@ test('automatic reconciliation combines simultaneous rounds, backs up both sides
  assert.deepEqual(JSON.parse(m.getItem(a.key+'-conflict-backup')),plan(7))
  assert.deepEqual(JSON.parse(m.getItem(a.key+'-cloud-backup')),plan(9))
 })
+
+test('theme and study choices survive concurrent edits on different devices',async()=>{
+ const r=remote(),a=setup(),b=setup();
+ a.save({...fresh(),look:'Airfield',mode:'Dark'});await a.synchronize(r);
+ b.save({...fresh(),refresh:[0,2]});assert.equal(await b.synchronize(r),'conflict');
+ b.reconcile('2027-01-01');await b.synchronize(r);await a.synchronize(r);
+ assert.deepEqual(a.record.progress,{...fresh(),look:'Airfield',mode:'Dark',refresh:[0,2]});
+});

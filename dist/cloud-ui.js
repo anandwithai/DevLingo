@@ -8,7 +8,39 @@ const DevLingoCloud = (() => {
   let client, account, profile, busy=false, queued=false, status='Connecting…', generation=0;
   let changeQueue=Promise.resolve(), authMode='email', authMessage='', authEmail='', authBusy=false, authKey='', verifyingAccount=false;
   const H=typeof DevLingoHandoff==='undefined'?null:DevLingoHandoff;
-  let pending=null,polling=false;
+  let pending=null,polling=false,checking=false,reconnecting=true,retryTimer,retryDelay=2500;
+  function connectionProblem(error){
+    return limited(error)||error?.status>=500||error?.status===0||error?.status===408||
+      error?.name==='AuthRetryableFetchError'||error?.name==='TypeError'||/network|failed to fetch|load failed|timeout/i.test(error?.message||'');
+  }
+  function retryLater(){
+    reconnecting=!account;
+    status='Reconnecting… We’ll retry automatically.';
+    clearTimeout(retryTimer);
+    retryTimer=setTimeout(restoreSession,retryDelay);
+    retryDelay=Math.min(60000,retryDelay*2);
+    paint();
+  }
+  async function restoreSession(initial=false){
+    if(checking||verifyingAccount||authBusy||(document.hidden&&initial!==true)||!client)return;
+    checking=true;
+    const gen=generation;
+    try{
+      const {data,error}=await client.auth.getSession();
+      if(gen!==generation||authBusy)return;
+      if(error)throw error;
+      clearTimeout(retryTimer);
+      const next=data.session?.user||null;
+      if(!next&&!account&&!reconnecting)return;
+      if(account&&next?.id===account.id)await schedule();
+      else await queueAccount(next);
+      if(!reconnecting)retryDelay=2500;
+    }catch(error){
+      if(gen!==generation)return;
+      if(connectionProblem(error)||!error?.status)retryLater();
+      else await queueAccount(null);
+    }finally{checking=false}
+  }
   const normalize = value => S.normalize(value,bank);
   const guestStorage = localStorage;
   // Sync status updates must not replace an authentication field while someone is typing.
@@ -170,10 +202,10 @@ const DevLingoCloud = (() => {
     }
   }
   function paintAuth() {
-    const key=account?'account:'+account.id:(!client||verifyingAccount?'waiting':'guest:'+authMode);
+    const key=account?'account:'+account.id:(!client||verifyingAccount||reconnecting?'waiting':'guest:'+authMode);
     if(key===authKey)return;
-    authKey=key;authBox.replaceChildren();authBox.hidden=!client||verifyingAccount;
-    if(!client||verifyingAccount)return;
+    authKey=key;authBox.replaceChildren();authBox.hidden=!client||verifyingAccount||reconnecting;
+    if(!client||verifyingAccount||reconnecting)return;
     if(account){authBox.hidden=true;return;}
     if(authMode==='verify'||authMode==='paste-link'){
       const pasteLink=authMode==='paste-link';
@@ -228,6 +260,9 @@ const DevLingoCloud = (() => {
     authBox.append(guide,form,statusMessage);setAuthMessage(authMessage);
   }
   function paint() {
+    if(authRequired&&!accountAccess&&(reconnecting||verifyingAccount)){
+      main.innerHTML='<section class="hero signin-hero"><h1>DevLingo</h1><p role="status">Restoring your session…</p></section>';
+    }
     panel.className='cloud-panel'+(accountAccess?'':' signin-panel');
     summary.textContent=status;actions.replaceChildren();
     summary.hidden=!!account && (status==='Syncing…'||status==='Synced to account');
@@ -237,7 +272,9 @@ const DevLingoCloud = (() => {
   }
   function displayProfile() {
     // Never share an object with the live session: editing it must be journaled.
-    db=normalize(profile.record.progress);session=undefined;loadError='';render();
+    db=normalize(profile.record.progress);
+    if(typeof restoreAppearance==='function')restoreAppearance();
+    session=undefined;loadError='';render();
   }
   function accountStorage(p) {
     return {getItem:key=>key===S.KEY?JSON.stringify(p.record.progress):localStorage.getItem(p.key+':'+key),
@@ -273,7 +310,7 @@ const DevLingoCloud = (() => {
   async function setAccount(next) {
     if(next?.id&&next.id===account?.id)return;
     generation++;account=null;profile=null;queued=false;session=undefined;
-    verifyingAccount=Boolean(next);accountChanged();
+    reconnecting=false;clearTimeout(retryTimer);verifyingAccount=Boolean(next);accountChanged();
     progressStorage=guestStorage;setAccountAccess(false);
     if(!next) {
       if(!authRequired){try{db=S.load(guestStorage,bank);loadError=''}catch(e){db=undefined;loadError=e.message}}
@@ -282,13 +319,19 @@ const DevLingoCloud = (() => {
     // Validate the current session with Supabase before displaying private progress.
     if(authRequired){
       status='Verifying your sign-in…';paint();
-      try{const {data,error}=await client.auth.getUser();if(error||!data.user||data.user.id!==next.id)throw Error('Session verification failed');next=data.user;}
-      catch{verifyingAccount=false;status='Could not verify your sign-in. Please try again while online.';paint();return;}
+      try{const {data,error}=await client.auth.getUser();if(error)throw error;if(!data.user||data.user.id!==next.id)throw Error('Session verification failed');next=data.user;}
+      catch(error){verifyingAccount=false;if(connectionProblem(error)){retryLater();return;}renderSignIn();status='Could not verify your sign-in. Please try again while online.';paint();return;}
     }
     verifyingAccount=false;account=next;
     try {
       profile=new DevLingoSync.Profile(localStorage,next.id,normalize,S.fresh);
       const first=!profile.existed;
+      const owner=localStorage.getItem('dl-appearance-owner');
+      if(owner&&owner!==next.id){
+        localStorage.removeItem('dl-look');
+        localStorage.removeItem('dl-mode');
+      }
+      localStorage.setItem('dl-appearance-owner',next.id);
       progressStorage=accountStorage(profile);
       setAccountAccess(true);displayProfile();await schedule();
       // Only import a guest backup if the user chooses, and the cloud has no data.
@@ -298,6 +341,7 @@ const DevLingoCloud = (() => {
           profile.save(guest);displayProfile();await schedule();
         }
       }
+      if(status==='Synced to account'&&typeof migrateAppearance==='function')migrateAppearance();
     }catch{loadError='Account progress could not be loaded. Sign out and try signing in again.';status='Account cache needs attention';if(!accountAccess)renderSignIn();else renderRecovery();paint();}
   }
   function queueAccount(next){
@@ -315,9 +359,20 @@ const DevLingoCloud = (() => {
         try{if(!await H.rpc(config,'publish',{p_id:cb.id,p_code:cb.code}))throw Error();}
         catch{showCallback({invalid:true});return;}
       }
-      client=window.supabase.createClient(config.url,config.key);
-      const {data,error}=await client.auth.getSession();if(error)throw error;
-      await setAccount(data.session?.user||null);
+      client=window.supabase.createClient(config.url,config.key,{auth:{
+        persistSession:true,autoRefreshToken:true,storage:localStorage
+      }});
+      client.auth.onAuthStateChange((event,s)=>{
+        if(event==='INITIAL_SESSION'||authBusy)return;
+        if(event==='SIGNED_OUT'){setTimeout(()=>queueAccount(null),0);return;}
+        if(verifyingAccount||checking)return;
+        // Read the current session outside the SDK lock, never a stale event snapshot.
+        if(s?.user&&s.user.id!==account?.id)setTimeout(restoreSession,0);
+      });
+      for(const event of ['online','focus','pageshow'])window.addEventListener(event,restoreSession);
+      document.addEventListener?.('visibilitychange',restoreSession);
+      setInterval(restoreSession,60000);
+      await restoreSession(true);
       if(H){
         pending=account?null:H.load();if(account)H.forget();
         if(pending){authEmail=pending.email;authMode='verify';setAuthMessage('Open the email link and confirm code '+H.codeMatch(pending.id)+', then return here.');paint();}
@@ -326,15 +381,7 @@ const DevLingoCloud = (() => {
         document.addEventListener('visibilitychange',pollHandoff);
         await pollHandoff();
       }
-      client.auth.onAuthStateChange((event,s)=>{
-        if(event==='TOKEN_REFRESHED'||((authBusy||verifyingAccount)&&!account))return;
-        // A local verification attempt checks the requested email before
-        // explicitly queueing its session; do not expose progress prematurely.
-        setTimeout(()=>queueAccount(s?.user||null),0)});
-      window.addEventListener('online',schedule);
-      window.addEventListener('focus',schedule);
-      setInterval(schedule,60000);
-    }catch{status=authRequired?'Sign-in temporarily unavailable. Please reload and try again.':'Cloud sync unavailable. Local progress is still saved.';paint()}
+    }catch{reconnecting=false;if(authRequired)renderSignIn();status=authRequired?'Sign-in temporarily unavailable. Please reload and try again.':'Cloud sync unavailable. Local progress is still saved.';paint()}
   }
   init();
   async function signOut(){if(!account)return;if(authBusy)return;if (profile?.record.dirty&&!confirm('Unsynced progress will remain on this device. Sign out?'))return;const {error}=await client.auth.signOut({scope:'local'});if(error){status='Could not sign out';paint()}else await queueAccount(null)}

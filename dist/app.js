@@ -46,7 +46,7 @@ function completion(i){
 function topicCard(i,required=false){
   const percent=completion(i)
   const completed=required&&hasRound(dailyRounds(),i),active=required&&db.run?.topic===i,waiting=required&&!completed&&!active&&!!db.run;
-  return `<button class="topic ${completed?'topic-done':''}" onclick="start(${i})" ${waiting?'disabled':''}><span class=deckTop>${logo(i)}<span class=percent>${percent}%</span></span><strong>${topics[i]}</strong>${required?`<span class="topic-status ${completed?'topic-status-done':''}">${completed?'✓ Done today':active?'Resume · '+db.run.count+'/5':waiting?'Finish current round first':'5 questions pending'}</span>`:''}<i aria-hidden=true><span style="width:${percent}%"></span></i></button>`
+  return `<button class="topic ${completed?'topic-done':''}" onclick="start(${i})" ${waiting?'disabled':''}><span class=deckTop>${logo(i)}<span class=percent>${percent}%</span></span><strong>${topics[i]}</strong>${db.refresh?.includes(i)?'<span class=mode-label>Refresh</span>':''}${required?`<span class="topic-status ${completed?'topic-status-done':''}">${completed?'✓ Done today':active?'Resume · '+db.run.count+'/5':waiting?'Finish current round first':'5 questions pending'}</span>`:''}<i aria-hidden=true><span style="width:${percent}%"></span></i></button>`
 }
 function render(page='today'){
 if(!accountAccess)return renderSignIn();if(loadError)return renderRecovery();view=page;today=date();if(db.run?.day!==today)delete db.run;if(db.goal?.day!==today)delete db.goal;
@@ -55,7 +55,16 @@ if(page==='history'){let dates=Object.keys(db.days).sort().reverse();main.innerH
 let done=db.days[today],run=db.run,selected=dailyTopics(),completed=Object.keys(dailyRounds()).length,legacyDone=done&&!done.rounds;
 main.innerHTML=`<section class=hero><canvas width=180 height=110></canvas><div class=scenery aria-hidden=true>${landscape()}</div><div class=tag>${fmt(today,{weekday:'long',month:'long',day:'numeric'})}</div><h1>${done?'Review complete':"Today’s review"}</h1><p>${done?'Streak earned · '+scoreText(done):completed+' of '+selected.length+' daily topics complete · '+((selected.length-completed)*5-(run?.topic!==undefined?run.count:0))+' questions left'}</p>${!legacyDone?`<progress class="daily-progress" aria-label="Daily topics completed" value=${completed} max=${selected.length}></progress>`:''}<button class=primary onclick="start()">${done?'Practice more':run?'Resume review':completed?'Next daily topic':'Start review'}</button></section>${week()}<div class=row><h2>${legacyDone?'Practice by topic':'Your daily topics'}</h2><button class=link onclick="settings()">Subscriptions</button></div><div class=grid>${(legacyDone?topics.map((_,i)=>i):selected).map(i=>topicCard(i,!legacyDone)).join('')}</div>${!legacyDone&&selected.length<topics.length?`<div class="row extra-heading"><h2>Extra practice</h2><small>Optional · no streak credit</small></div><div class=grid>${topics.map((_,i)=>i).filter(i=>!selected.includes(i)).map(i=>topicCard(i)).join('')}</div>`:''}`;art()
 }
-function settings(){if(!accountAccess)return renderSignIn();view='settings';main.innerHTML=`<section class=quiz><div class=box><h2>Topic subscriptions</h2><p>Finish one five-question round in every selected topic to earn your daily streak. Choose at least one topic. ${db.goal||db.run||db.days[today]?'Today’s topics are locked. Changes apply tomorrow.':'You can change your selection before you begin today.'}</p><div class=subscriptions>${topics.map((t,i)=>`<button type=button class=subscription data-topic="${i}" aria-pressed="${db.enabled.includes(i)}" onclick="toggleTopic(this)">${logo(i)}<span>${t}</span><i aria-hidden=true></i></button>`).join('')}</div><p id=selectionNote role=status></p><button class=primary id=apply onclick="setDailyTopics(selectedTopics())">Save subscriptions</button><button class=secondary onclick="render()">Cancel</button></div></section>`}
+function settings(){if(!accountAccess)return renderSignIn();view='settings';main.innerHTML=`<section class=quiz><div class=box><h2>Topic subscriptions</h2><p>Finish one five-question round in every selected topic to earn your daily streak. Choose at least one topic. ${db.goal||db.run||db.days[today]?'Today’s topics are locked. Changes apply tomorrow.':'You can change your selection before you begin today.'}</p><p>Learn starts with the basics. Refresh mixes questions from every level and brings back missed concepts. Mode changes apply to new rounds.</p><div class=subscriptions>${topics.map((t,i)=>`<button type=button class=subscription data-topic="${i}" aria-pressed="${db.enabled.includes(i)}" onclick="toggleTopic(this)">${logo(i)}<span>${t}</span><i aria-hidden=true></i></button>
+<div class=study-mode role=group aria-label="${t} study mode">
+${['Learn','Refresh'].map((label,n)=>`<button type=button data-topic="${i}" data-mode="${label}" aria-pressed="${Boolean(db.refresh?.includes(i))===Boolean(n)}" onclick="selectMode(this)">${label}</button>`).join('')}
+</div>`).join('')}</div><p id=selectionNote role=status></p><button class=primary id=apply onclick="setDailyTopics(selectedTopics(),refreshTopics())">Save subscriptions</button><button class=secondary onclick="render()">Cancel</button></div></section>`}
+function selectMode(button){
+ for(const option of button.parentElement.children)option.setAttribute('aria-pressed',String(option===button))
+}
+function refreshTopics(){
+ return Array.from(main.querySelectorAll('[data-mode="Refresh"][aria-pressed="true"]'),x=>Number(x.dataset.topic))
+}
 function selectedTopics(){
  return Array.from(main.querySelectorAll('.subscription[aria-pressed="true"]'),x=>Number(x.dataset.topic))
 }
@@ -65,7 +74,7 @@ function toggleTopic(button){
  document.getElementById('apply').disabled=empty
  document.getElementById('selectionNote').textContent=empty?'Add at least one topic to continue.':''
 }
-function setDailyTopics(selection){if(!accountAccess)return renderSignIn();if(today!==date()){today=date();delete db.run;delete db.goal;}if(!selection.length||selection.some(t=>!Number.isInteger(t)||t<0||t>=topics.length)||new Set(selection).size!==selection.length)return;if(db.run)lockGoal();db.enabled=[...selection];if(save())render()}
+function setDailyTopics(selection,refresh=db.refresh||[]){if(!accountAccess)return renderSignIn();if(today!==date()){today=date();delete db.run;delete db.goal;}if(!selection.length||selection.some(t=>!Number.isInteger(t)||t<0||t>=topics.length)||new Set(selection).size!==selection.length)return;if(db.run)lockGoal();db.enabled=[...selection];db.refresh=[...refresh];if(save())render()}
 function shuffle(a){for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 function start(t){
 if(!accountAccess)return renderSignIn();if(today!==date())return render()
@@ -78,7 +87,7 @@ if(daily){
   if(db.run){session=db.run;view='quiz';if(save())question();return}
   if(t===undefined)t=db.goal.topics.find(i=>!hasRound(db.goal.rounds,i));
 }
-const ts=t===undefined?db.enabled:[t],queues=ts.map(i=>lessonQueue(i,db.cards,today))
+const ts=t===undefined?db.enabled:[t],queues=ts.map(i=>(db.refresh?.includes(i)?refreshQueue:lessonQueue)(i,db.cards,today))
 const q=Array.from({length:5},(_,j)=>queues[j%ts.length].shift())
 session={day:today,daily,q,count:0,miss:[],order:shuffle([3,4,5])}
 if(daily){session.topic=t;db.run=session}

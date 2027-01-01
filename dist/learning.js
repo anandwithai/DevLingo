@@ -416,3 +416,18 @@ words.forEach((word,i)=>{
  [13,'Two stars have the same luminosity. One is three times farther away. With no absorption, how bright does it appear relative to the closer one?','One ninth','One third','One sixth','Light spreads over an area proportional to distance squared. Tripling distance divides flux by nine.'],
  [14,'An ESP32 button sometimes counts one press three times. What should you try first?','Require a stable input state before counting a new press','Increase the polling rate and count every transition','Use a higher-resolution ADC','Mechanical contacts can bounce. A brief stability check prevents counting the extra transitions.']
 ].forEach(([t,...data])=>addExercise(t,3000,4,...data))
+
+// Revisit weak cards, then sample across the whole syllabus without stage gates.
+function refreshQueue(subject,cards,today){
+ const ids=shuffle(bank.filter(q=>q[0]===subject).map(q=>q[7]))
+ const due=ids.filter(k=>cards[k]?.due<=today)
+   .sort((a,b)=>cards[a].level-cards[b].level||cards[a].due.localeCompare(cards[b].due))
+ const queue=due.slice(0,2)
+ const stages=new Set(queue.map(k=>syllabus[k].stage))
+ const pool=[...ids.filter(k=>!cards[k]),...due]
+ for(const k of pool){
+   if(queue.length===5)break
+   if(!stages.has(syllabus[k].stage)){queue.push(k);stages.add(syllabus[k].stage)}
+ }
+ return [...new Set([...queue,...pool,...ids])].slice(0,5)
+}

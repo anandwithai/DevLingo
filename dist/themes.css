@@ -130,3 +130,9 @@ h1{letter-spacing:-.046em;line-height:1.12}
 .playSignal{margin:8px 0 20px}
 @media(max-width:760px){.palettes{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:380px){.topic{padding:12px}.deckTop svg{width:30px}.percent{font-size:13px}}
+
+.study-mode{display:flex;gap:4px;padding:4px;margin:8px 0 16px;background:var(--tint);border-radius:14px}
+.subscription[aria-pressed=false]+.study-mode{display:none}
+.study-mode button{flex:1;min-height:44px;border-radius:11px;font-size:15px}
+.study-mode button[aria-pressed=true]{background:var(--button);color:var(--on)}
+.topic .mode-label{font-size:13px;font-weight:500;color:var(--accent)}

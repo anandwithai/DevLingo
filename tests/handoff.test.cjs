@@ -44,7 +44,10 @@ async function harness({session=null,verified=token,verifyError=null,sendError=n
   };
   const code='11111111-1111-4111-8111-111111111111';
   const supabase={createClient(url,key,options){
-    assert.equal(url,project);if(!options)return real;
+    assert.equal(url,project);if(!options.auth.storageKey){
+      assert.equal(options.auth.persistSession,true);assert.equal(options.auth.autoRefreshToken,true);
+      assert.equal(options.auth.storage,storage);return real;
+    }
     if(options.auth.storageKey==='devlingo-relay')return {rpc:async(name,args)=>{
       requests.push([name,plain(args)]);const p=relay.get(args.p_id);
       if(name.endsWith('_create')){relay.set(args.p_id,{secret:args.p_secret});return {data:true};}

@@ -7,7 +7,25 @@ function applyLook(){
 }
 applyLook()
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',applyLook)
+function restoreAppearance(){
+ for(const key of ['look','mode']){
+   if(db[key])localStorage.setItem('dl-'+key,db[key])
+ }
+ applyLook()
+}
+// Migrate pre-sync preferences only after checking for existing cloud choices.
+function migrateAppearance(){
+ let changed=false
+ for(const [key,values] of [['look',skins],['mode',modes]]){
+   const value=localStorage.getItem('dl-'+key)
+   if(!db[key]&&values.includes(value)){db[key]=value;changed=true}
+ }
+ if(changed)save()
+}
 function choose(key,value){
+ if(!accountAccess)return
+ db[key]=value
+ if(!save())return
  localStorage.setItem('dl-'+key,value);applyLook();preferences()
 }
 function preferences(){

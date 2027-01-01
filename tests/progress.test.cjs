@@ -173,3 +173,26 @@ test('new decks stay optional, completion is per unique answered card, and saved
  assert.equal(a.run('completion(14)'),'100')
  assert.match(a.run('topicCard(14)'),/100%/)
 })
+
+test('refresh draws from multiple stages across every deck, with priority for due misses',()=>{
+ const a=app(memory());
+ for(let t=0;t<topics.length;t++){
+   const q=a.run('refreshQueue('+t+',{},today)');
+   assert.equal(new Set(q).size,5);
+   assert.ok(a.run('new Set('+JSON.stringify(q)+'.map(k=>syllabus[k].stage)).size')>=2);
+   assert.ok(q.every(k=>bank.find(b=>b[7]===k)[0]===t));
+   assert.equal(a.run('refreshQueue('+t+',{["'+q[0]+'"]:{level:0,due:today}},today)[0]'),q[0]);
+ }
+});
+test('learn and refresh share a streak and mode changes preserve unfinished rounds',()=>{
+ const m=memory();let a=app(m);
+ a.run('settings()');assert.equal(a.html().match(/data-mode="Refresh"/g).length,15);
+ a.run('setDailyTopics([0,2],[0]);start(0)');
+ const q=a.run('session.q');
+ assert.ok(a.run('session.q.some(k=>syllabus[k].stage>0)'));
+ a=app(m);assert.deepEqual(a.run('db.refresh'),[0]);
+ a.run('setDailyTopics([0,2],[]);start()');assert.deepEqual(a.run('session.q'),q);
+ finish(a);assert.equal(a.run('streak()'),0);
+ a.run('start(2)');assert.ok(a.run('session.q.every(k=>syllabus[k].stage===0)'));
+ finish(a);assert.equal(a.run('streak()'),1);assert.deepEqual(app(m).run('db.refresh'),[]);
+});

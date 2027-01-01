@@ -26,14 +26,14 @@ function find(node,predicate){
   for(const child of node.children){const f=find(child,predicate);if(f)return f;}
 }
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
-async function harness({session=null,verified=token,verifyError=null,sendError=null,rejectUser=false,sendWait=null}={}){
+async function harness({session=null,failAt,verified=token,verifyError=null,sendError=null,rejectUser=false,sendWait=null}={}){
   const main=new Element('main'),panel=new Element('div'),head=new Element('head'),nav={},storage=memory(),requests=[],events={};
   let persisted=session,onAuth;
   const real={
     auth:{
-      async getSession(){return {data:{session:persisted}}},
+      async getSession(){if(failAt==="session"){failAt=null;throw new TypeError("Load failed")}return {data:{session:persisted}}},
       async signInWithOtp(params){requests.push(['request',plain(params)]);if(sendWait)await sendWait;return {error:sendError}},
-      async getUser(){requests.push(['getUser']);return rejectUser?{error:{code:'bad_jwt'}}:{data:{user:persisted?.user}}},
+      async getUser(){requests.push(['getUser']);if(failAt==='user'){failAt=null;return {error:{status:503}}}return rejectUser?{error:{code:'bad_jwt'}}:{data:{user:persisted?.user}}},
       async setSession(params){requests.push(['install',plain(params)]);persisted=verified;onAuth?.('SIGNED_IN',persisted);return {data:{session:persisted}}},
       async signOut(){requests.push(['signOut']);persisted=null;onAuth?.('SIGNED_OUT',null);return {error:null}},
       onAuthStateChange(callback){onAuth=callback;}
@@ -42,7 +42,10 @@ async function harness({session=null,verified=token,verifyError=null,sendError=n
     async rpc(){throw Error('Unexpected write')}
   };
   const supabase={createClient(url,key,options){
-    assert.equal(url,project);if(!options)return real;
+    assert.equal(url,project);if(!options.auth.storageKey){
+      assert.equal(options.auth.persistSession,true);assert.equal(options.auth.autoRefreshToken,true);
+      assert.equal(options.auth.storage,storage);return real;
+    }
     assert.equal(options.auth.persistSession,false);assert.equal(options.auth.autoRefreshToken,false);assert.equal(options.auth.detectSessionInUrl,false);
     return {auth:{
       async verifyOtp(params){requests.push(['verify',plain(params)]);return {data:{session:verified},error:verifyError}},
@@ -50,12 +53,12 @@ async function harness({session=null,verified=token,verifyError=null,sendError=n
       async dispose(){requests.push(['disposeTemporaryClient'])},
     }};
   }};
-  const document={head,querySelector:q=>q==='main'?main:null,getElementById:id=>id==='cloudPanel'?panel:nav[id]??(nav[id]=new Element('button')),createElement:tag=>new Element(tag)};
-  const context=vm.createContext({document,localStorage:storage,window:{addEventListener:(k,v)=>events[k]=v,DEVLINGO_CONFIG:{url:project,key:'sb_publishable_test'},supabase},location:{origin,pathname:'/'},console,confirm:()=>false,alert(){},art(){},setTimeout,clearTimeout,setInterval(){},URL,Blob});
-  for(const f of ['bank.js','learning.js','storage.js','app.js','cloud-sync.js','cloud-ui.js'])vm.runInContext(source(f),context,{filename:f});
+  const document={documentElement:{dataset:{}},head,querySelector:q=>q==='main'?main:null,getElementById:id=>id==='cloudPanel'?panel:nav[id]??(nav[id]=new Element('button')),createElement:tag=>new Element(tag)};
+  const context=vm.createContext({matchMedia:()=>({matches:false,addEventListener(){}}),document,localStorage:storage,window:{addEventListener:(k,v)=>events[k]=v,DEVLINGO_CONFIG:{url:project,key:'sb_publishable_test'},supabase},location:{origin,pathname:'/'},console,confirm:()=>false,alert(){},art(){},setTimeout,clearTimeout,setInterval(){},URL,Blob});
+  for(const f of ['bank.js','learning.js','themes.js','storage.js','app.js','cloud-sync.js','cloud-ui.js'])vm.runInContext(source(f),context,{filename:f});
   await flush();await flush();
   const byId=id=>find(panel,n=>n.id===id),button=txt=>find(panel,n=>n.tag==='button'&&n.textContent===txt),form=()=>find(panel,n=>n.tag==='form');
-  return {logout:()=>vm.runInContext("DevLingoCloud.signOut()",context),byId,button,form,main,storage,requests,nav,events,persisted:()=>persisted,
+  return {run:code=>vm.runInContext(code,context),logout:()=>vm.runInContext("DevLingoCloud.signOut()",context),byId,button,form,main,storage,requests,nav,events,persisted:()=>persisted,
     loggedIn:()=>vm.runInContext('accountAccess',context),message:()=>find(panel,n=>n.className==='auth-message')?.textContent,
     authEvent:(event,s)=>onAuth(event,s)};
 }
@@ -156,4 +159,24 @@ test('Send mail displays a rotating busy indicator and prevents duplicate clicks
   assert.equal(original.disabled,false);
   assert.match(h.message(),/Email sending limit/);
   assert.match(source('index.html'),/@keyframes devlingo-spin/);
+});
+
+for(const failAt of ['session','user'])test('reconnect after temporary '+failAt+' failure without another email',async()=>{
+ const h=await harness({session:token,failAt});
+ assert.equal(h.loggedIn(),false);assert.equal(h.form(),undefined);
+ assert.match(h.main.innerHTML,/Restoring your session/);
+ assert.equal(h.requests.some(r=>r[0]==='read'),false);
+ await h.events.online();await flush();
+ assert.equal(h.loggedIn(),true);assert.equal(h.persisted(),token);
+ assert.equal(h.requests.some(r=>r[0]==='request'),false);
+ await h.logout();await h.events.pageshow();assert.equal(h.loggedIn(),false);
+});
+test('Air Force Blue is saved with the profile and restored over local defaults',async()=>{
+ const h=await harness({session:token});
+ h.run("choose('look','Airfield');choose('mode','Dark')");
+ const p=JSON.parse(h.storage.getItem('devlingo-account-v1:'+user.id)).progress;
+ assert.equal(p.look,'Airfield');assert.equal(p.mode,'Dark');
+ h.storage.setItem('dl-look','Studio');
+ assert.equal(h.run('restoreAppearance();document.documentElement.dataset.skin'),'Airfield');
+ assert.equal(h.run('document.documentElement.dataset.mode'),'Dark');
 });

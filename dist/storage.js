@@ -32,6 +32,12 @@ const DevLingoStorage = (() => {
     if(!object(raw.days)||!object(raw.cards)||!Array.isArray(raw.enabled))fail('Missing progress fields.');
     if(!validTopics(raw.enabled))fail('Invalid topic selection.');
     out.enabled=[...raw.enabled];
+    if(raw.refresh!==undefined){
+      if(!validTopics(raw.refresh)&&!(Array.isArray(raw.refresh)&&!raw.refresh.length))fail('Invalid refresh topics.');
+      out.refresh=[...raw.refresh];
+    }
+    if(['Studio','Grove','Orbit','Mono','Airfield','Origami'].includes(raw.look))out.look=raw.look;
+    if(['Device','Light','Dark'].includes(raw.mode))out.mode=raw.mode;
     if(legacy&&!raw.v2&&raw.version!==2&&out.enabled.length===5&&[0,1,2,3,4].every(x=>out.enabled.includes(x)))out.enabled=[0,1,2,3,4,5,6];
     for(const [day,x] of Object.entries(raw.days)){
       if(!date(day)||!object(x)||!int(x.score,0,5))fail('Invalid review history.');

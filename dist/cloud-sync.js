@@ -70,7 +70,9 @@ const DevLingoSync = (() => {
       this.storage.setItem(this.key+'-conflict-backup',JSON.stringify(local));
       this.storage.setItem(this.key+'-cloud-backup',JSON.stringify(remote));
       result.days={...local.days,...remote.days};
-      if(JSON.stringify(local.enabled)!==JSON.stringify(this.record.base?.enabled))result.enabled=local.enabled;
+      for(const field of ['enabled','look','mode','refresh']){
+        if(local[field]!==undefined&&JSON.stringify(local[field])!==JSON.stringify(this.record.base?.[field]))result[field]=local[field];
+      }
       for(const [id,value] of Object.entries(local.cards)){
         const other=remote.cards[id],base=this.record.base?.cards[id];
         if(!other||JSON.stringify(base)===JSON.stringify(other)||

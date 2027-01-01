@@ -2,6 +2,12 @@
 
 A lightweight daily programming-revision app: five questions per selected subject, fifteen subjects, immediate explanations, spaced review and a simple streak. No points, leagues or AI API required. Account sign-in is mandatory on production; local development without a configured backend remains offline-only.
 
+## Daily study modes
+
+In Subscriptions, choose Learn or Refresh for each selected topic. Learn introduces concepts in order. Refresh prioritizes up to two due questions, then samples across levels, favoring unseen cards. Both use the same history. A saved round keeps its questions until you finish. The streak still requires every topic in the daily goal.
+
+Theme, appearance and study choices sync with account progress. A saved session refreshes automatically in the same browser or Home Screen installation. Temporary network failures retry automatically. Clearing site data, revoking a session or switching to a separate installation may require signing in again.
+
 ## Run locally
 
 Requires Python 3 for the local static server. Node.js 22+ is required for tests and the production build.
