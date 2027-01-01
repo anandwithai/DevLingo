@@ -94,16 +94,134 @@ if(daily){session.topic=t;db.run=session}
 view='quiz';if(!save())return;question()
 }
 const esc=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
-function question(){
-if(!accountAccess||!session)return render();let s=session,b=bankById[s.q[0]],a=s.answer
-main.innerHTML=`<div class=quiz><div class=row><b>${s.daily?(s.topic===undefined?'Previous review':topics[s.topic]+' daily round'):'Extra practice'} · ${s.count}/5 complete</b><button class=link onclick="render()">${s.daily?'Save & exit':'Exit practice'}</button></div><progress aria-label="Review progress" value=${s.count} max=5></progress><section class=box><div class=big>${logo(b[0])}<strong>${topics[b[0]]}</strong>${s.miss.includes(s.q[0])?'<small>Retry</small>':''}</div><h2>${esc(b[1])}</h2>${!a&&syllabus[b[7]].stage===0?`<details><summary>Learn the basics</summary><p>${primers[b[0]]}</p></details>`:''}${signals[b[7]]?`<pre class=signal>${esc(b[2])}</pre><button type=button class="secondary playSignal" onclick="playMorse(this)">▶ &nbsp; Play signal</button>`:b[2]?snippet(b[2]):''}${s.order.map((v,i)=>`<button class="option ${a?v===3?'yes':v===a?'no':'':''}" onclick="answer(${v})" ${a?'disabled':''}><b>${'ABC'[i]}</b><span>${esc(b[v])}</span></button>`).join('')}${a?`<div class=feedback role=status><strong>${a===3?'Correct':'Try this again in a moment'}</strong><p>${esc(b[6])}</p></div><button class=primary onclick="advance()">${s.count===4&&a===3?'Finish session':'Continue'}</button>`:''}</section></div>`
+// The two short activities reinforce the current deck. A checkpoint still tests
+// the scheduled card before it can receive credit in the review history.
+const sequences=[
+ ['Run a Java source file with javac, then java|Write Main.java|Compile with javac|Load Main.class in the JVM|Execute main','Trace a for loop that runs once|Initialize counter|Test condition: true|Execute body|Update counter|Test condition: false'],
+ ['Follow an HTTP request in a Node server|Receive request|Run route handler|Send response','Read a file with a successful callback|Call readFile|Finish reading|Invoke callback with data'],
+ ['Run a Python function defined with def|Define the function|Call it|Execute its body|Return to the caller','Trace a for loop over [3, 7]|Create iterator|Process 3|Process 7|Reach end of iterator'],
+ ['Follow a Spring request from web to data layer|Controller|Service|Repository|Database','Create a bean with constructor injection|Resolve constructor arguments|Call constructor|Run initialization callback'],
+ ['Build a SELECT statement in written order|SELECT name|FROM users|WHERE active = 1|ORDER BY name','Put these SQL operations in logical order|FROM|WHERE|GROUP BY|HAVING|ORDER BY'],
+ ['Pop every item after pushing A, B, then C onto a stack|Pop C|Pop B|Pop A','Serve a queue with arrivals A, B, then C|Serve A|Serve B|Serve C'],
+ ['Follow a cache miss with cache-aside|Look up key|Detect miss|Read database|Populate cache from result','Follow a queued job|Producer publishes|Queue stores job|Worker receives job|Worker acknowledges completion'],
+ ['Open a site with fresh DNS and TCP, using HTTPS and HTTP/1.1|Resolve hostname|Connect with TCP|Complete TLS handshake|Send HTTP request','Follow a packet from laptop to remote server|Laptop|Home router|Internet provider|Destination server'],
+ ['Put a review in order, from permission to closure|Agree on scope|Obtain written approval for that scope|Conduct approved review|Deliver report','Respond to a stop condition|Pause work|Notify designated owner|Receive permission to resume|Resume agreed review'],
+ ['Restore a saved copy of a file|Select backup|Restore to temporary location|Verify restored copy|Replace missing file','Run a defensive alert review|Receive alert|Investigate evidence|Record conclusion|Close case'],
+ ['Order the first notes of C major from low to high|C4|D4|E4|F4|G4','Order note lengths from shortest to longest at one tempo|Eighth note|Quarter note|Half note|Whole note'],
+ ['Evaluate (2 + 3) × 4 − 1|2 + 3 = 5|5 × 4 = 20|20 − 1 = 19','Solve 2x + 3 = 11 by subtracting first|Subtract 3 from both sides|2x = 8|Divide both sides by 2|x = 4'],
+ ['Order Morse gaps from shortest to longest|Within a letter|Between letters|Between words','Arrange the signals to spell EAT|.|.-|-'],
+ ['Start at the Sun and move outward|Mercury|Venus|Earth|Mars','Follow the Moon from new to full|New moon|Waxing crescent|First quarter|Waxing gibbous|Full moon'],
+ ['Follow a sensor reading to a display|Sense physical change|Convert analog voltage to digital value|Process reading|Show result','Sort resistance from smallest to largest|10 Ω|100 Ω|1 kΩ|10 kΩ']
+]
+function practicePairs(b,seed){
+ const pool=new Map()
+ for(const row of bank){
+   if(row===b||row[0]!==b[0]||syllabus[row[7]].stage>syllabus[b[7]].stage)continue
+   let pair
+   if(row[0]===11&&row[1].length<52)pair=[row[1].replace(/^What is /,''),row[3]]
+   else if(row[0]===12&&signals[row[7]])pair=[row[3],signals[row[7]]]
+   else if(row[6].includes(' — '))pair=row[6].split(' — ').map(x=>x.split('. ')[0])
+   if(pair&&!pair.includes(b[3])&&!row[6].startsWith(b[6].split(' — ')[0]+' — ')&&!pool.has(pair[0])&&![...pool.values()].includes(pair[1]))pool.set(...pair)
+ }
+ const options=[...pool]
+ if(options.length<3)return []
+ return [0,1,2].map(i=>options[(seed+i)%options.length])
 }
-function answer(v){if(!accountAccess||!session||!session.q.length)return render();if(date()!==today)return render();let s=session;if(s.answer!==undefined||![3,4,5].includes(v))return;s.answer=v;if(v!==3&&!s.miss.includes(s.q[0]))s.miss.push(s.q[0]);if(save())question()}
+let activity
+function currentActivity(s,b){
+ if(activity?.session===s&&activity.id===b[7])return activity
+ const seed=Number(s.day.replaceAll('-',''))+syllabus[b[7]].order
+ const [title,...steps]=sequences[b[0]][seed%2].split('|')
+ const pairs=s.count===2?practicePairs(b,seed):[]
+ const kind=s.count===0?'flash':s.count===2&&pairs.length?'pairs':s.count===3?'order':'choice'
+ const order=shuffle(steps.map((_,i)=>i))
+ if(order.every((v,i)=>v===i))order.push(order.shift())
+ const left=shuffle([0,1,2]),right=shuffle([0,1,2])
+ if(left.every((v,i)=>v===right[i]))right.push(right.shift())
+ return activity={session:s,id:b[7],kind,title,steps,order,pairs,left,right,picks:[],matched:[],note:''}
+}
+function interact(action,i){
+ if(!accountAccess||!session||view!=='quiz'||date()!==today)return render()
+ const s=session,x=activity
+ if(!x||x.session!==s||x.id!==s.q[0]||s.answer||s.checkpoint)return
+ x.note=''
+ const miss=message=>{
+   x.note=message
+   if(!s.miss.includes(x.id))s.miss.push(x.id)
+ }
+ if(action==='flip')x.flipped=true
+ if(action==='left'||action==='right'){
+   if(x.matched.includes(i))return
+   x[action+'Pick']=x[action+'Pick']===i?undefined:i
+   if(x.leftPick!==undefined&&x.rightPick!==undefined){
+     if(x.leftPick===x.rightPick){x.matched.push(i);x.note='Matched · '+x.matched.length+' of 3'}
+     else miss('Those two don’t match. Try another pair.')
+     x.leftPick=x.rightPick=undefined
+   }
+ }
+ if(action==='pick'&&!x.picks.includes(i))x.picks.push(i)
+ if(action==='remove')x.picks.splice(i,1)
+ if(action==='clear')x.picks=[]
+ if(action==='check'&&x.picks.length===x.steps.length){
+   const wrong=x.picks.findIndex((v,j)=>v!==j)
+   if(wrong===-1)x.solved=true
+   else{
+     x.picks.length=wrong
+     miss('Try step '+(wrong+1)+' again. Next comes “'+x.steps[wrong]+'”.')
+   }
+ }
+ if(action==='next'&&(x.solved||x.matched.length===3))s.checkpoint=true
+ if((s.checkpoint||s.miss.includes(x.id))&&!save())return
+ question()
+}
+function activityPanel(x){
+ const done=x.solved||x.matched.length===3
+ let panel
+ if(x.kind==='pairs'){
+   const column=(side,n)=>'<div>'+x[side].map(i=>{
+     const matched=x.matched.includes(i)
+     return `<button class="tile" aria-pressed="${x[side+'Pick']===i}" ${matched?'disabled':''} onclick="interact('${side}',${i})">${matched?'✓ ':''}${esc(x.pairs[i][n])}</button>`
+   }).join('')+'</div>'
+   panel=`<div class=tag>Match three pairs</div><h2>Which go together?</h2><p>Tap one tile on each side.</p><div class=pairGrid>${column('left',0)}${column('right',1)}</div>`
+ }else{
+   panel=`<div class=tag>Put in order</div><h2>${esc(x.title)}</h2><p>Tap in order. Tap a numbered step to undo it.</p>
+   <div class=sequence>${x.picks.map((v,j)=>`<button class=tile ${done?'disabled':''} onclick="interact('remove',${j})"><b>${j+1}</b> ${esc(x.steps[v])}</button>`).join('')||'Your sequence starts here'}</div>
+   <div class=pieces>${x.order.filter(v=>!x.picks.includes(v)).map(v=>`<button class=tile onclick="interact('pick',${v})">${esc(x.steps[v])}</button>`).join('')}</div>`
+ }
+ return panel+`<p role=status>${done?'Nicely done.':esc(x.note)}</p>`+(done?
+   '<button class=primary onclick="interact(\'next\')">Continue to question</button>':
+   x.kind==='order'?`<button class=primary ${x.picks.length!==x.steps.length?'disabled':''} onclick="interact('check')">Check order</button><button class=secondary onclick="interact('clear')">Reset</button>`:'')
+}
+
+function question(){
+ if(!accountAccess||!session)return render()
+ const s=session,b=bankById[s.q[0]],a=s.answer,x=currentActivity(s,b)
+ const flash=x.kind==='flash'&&!s.miss.includes(b[7])&&!a
+ let body
+ if(!a&&!s.checkpoint&&['pairs','order'].includes(x.kind)){
+   body=activityPanel(x)
+ }else{
+   body=(flash?'<div class=tag>Flashcard · Recall before revealing</div>':'')+`<h2>${esc(b[1])}</h2>${!a&&syllabus[b[7]].stage===0?`<details><summary>Learn the basics</summary><p>${primers[b[0]]}</p></details>`:''}${signals[b[7]]?`<pre class=signal>${esc(b[2])}</pre>`:b[2]?snippet(b[2]):''}`
+   if(flash){
+     body+=x.flipped?`<div class=recall role=status><strong>${esc(b[3])}</strong><p>${esc(b[6])}</p></div>
+       <button class=primary onclick="gradeFlash(3)">I got it</button><button class=secondary onclick="gradeFlash(4)">Review again</button>`:
+       `<button class="secondary reveal" onclick="interact('flip')">Reveal answer</button>`
+   }else{
+     body+=`${s.order.map((v,i)=>`<button class="option ${a?v===3?'yes':v===a?'no':'':''}" onclick="answer(${v})" ${a?'disabled':''}><b>${'ABC'[i]}</b><span>${esc(b[v])}</span></button>`).join('')}${a?`<div class=feedback role=status><strong>${a===3?'Correct':'Try this again in a moment'}</strong><p>${esc(b[6])}</p></div><button class=primary onclick="advance()">${s.count===4&&a===3?'Finish session':'Continue'}</button>`:''}`
+   }
+ }
+ main.innerHTML=`<div class=quiz><div class=row><b>${s.daily?(s.topic===undefined?'Previous review':topics[s.topic]+' daily round'):'Extra practice'} · ${s.count}/5 complete</b><button class=link onclick="render()">${s.daily?'Save & exit':'Exit practice'}</button></div><progress aria-label="Review progress" value=${s.count} max=5></progress><section class=box><div class=big>${logo(b[0])}<strong>${topics[b[0]]}</strong>${s.miss.includes(s.q[0])?'<small>Retry</small>':''}</div>${body}</section></div>`
+}
+function gradeFlash(value){
+ if(!activity?.flipped||activity.session!==session||activity.id!==session?.q[0]||view!=='quiz')return
+ answer(value,true)
+}
+function answer(v,flash=false){if(!accountAccess||!session||!session.q.length)return render();if(date()!==today)return render();let s=session;if(s.answer!==undefined||![3,4,5].includes(v))return;s.answer=v;if(v!==3&&!s.miss.includes(s.q[0]))s.miss.push(s.q[0]);if(flash)advance();else if(save())question()}
 function advance(){
 if(!accountAccess||!session)return render();if(date()!==today)return render()
 let s=session;if(s.answer===undefined||!s.q.length)return;let i=s.q.shift()
 if(s.answer===3){s.count++;let level=s.miss.includes(i)?0:Math.min(5,(db.cards[i]?.level||0)+1);db.cards[i]={level,due:date([1,3,7,14,30,60][level])}}else s.q.push(i)
-delete s.answer;s.order=shuffle([3,4,5])
+delete s.answer;delete s.checkpoint;activity=undefined;s.order=shuffle([3,4,5])
 if(s.q.length){if(save())question();return}
 let score=5-s.miss.length
 if(s.daily){
@@ -170,32 +288,4 @@ function landscape(){
  <path fill="#f17848" d="M261 58 261 184 283 127 340 110Z"/>
  <path fill="#382538" d="M249 168H273L261 184ZM213 107 234 114 226 118ZM309 107 288 114 296 118Z"/>
  </svg>`
-}
-let morseAudio
-async function playMorse(button){
- const pattern=signals[session?.q[0]]
- if(!pattern||button.disabled)return
- button.disabled=true
- try{
-  morseAudio??=new (window.AudioContext||window.webkitAudioContext)()
-  const ctx=morseAudio
-  await ctx.resume()
-  const unit=.11,start=ctx.currentTime+.04
-  let time=start
-  for(const symbol of pattern){
-   if(symbol===' '){time+=2*unit;continue}
-   const duration=symbol==='.'?unit:unit*3
-   const osc=ctx.createOscillator(),gain=ctx.createGain()
-   osc.frequency.value=590
-   gain.gain.setValueAtTime(0,time)
-   gain.gain.linearRampToValueAtTime(.085,time+.006)
-   gain.gain.setValueAtTime(.085,time+duration-.006)
-   gain.gain.linearRampToValueAtTime(0,time+duration)
-   osc.connect(gain).connect(ctx.destination)
-   osc.start(time);osc.stop(time+duration)
-   time+=duration+unit
-  }
-  button.textContent='Playing…'
-  setTimeout(()=>{button.disabled=false;button.textContent='▶  Replay signal'},(time-start)*1000)
- }catch{button.disabled=false;button.textContent='Audio unavailable · Retry'}
 }

@@ -58,6 +58,7 @@ const DevLingoStorage = (() => {
         if(!int(x.topic,0,14)||!out.goal||!out.goal.topics.includes(x.topic)||own(out.goal.rounds,x.topic)||q.concat(miss).some(k=>subjectById.get(k)!==x.topic))fail('Invalid unfinished topic round.');
         out.run.topic=x.topic;
       }
+      if(x.checkpoint===true)out.run.checkpoint=true;
       if(x.answer!==undefined){if(!int(x.answer,3,5))fail('Invalid pending answer.');out.run.answer=x.answer;}}
     return out;
   }

@@ -196,3 +196,44 @@ test('learn and refresh share a streak and mode changes preserve unfinished roun
  a.run('start(2)');assert.ok(a.run('session.q.every(k=>syllabus[k].stage===0)'));
  finish(a);assert.equal(a.run('streak()'),1);assert.deepEqual(app(m).run('db.refresh'),[]);
 });
+
+test('all fifteen decks support silent recall, matching and ordering',()=>{
+ const a=app(memory());
+ assert.doesNotMatch(source('app.js'),/AudioContext|getUserMedia|playMorse|speechSynthesis|Play signal/);
+ for(let i=0;i<15;i++){
+   a.run('session={day:today,daily:false,count:0,miss:[],order:[4,3,5],q:lessonQueue('+i+',{},today)};view="quiz";question()');
+   assert.match(a.html(),/Reveal answer/);
+   a.run("interact('flip')");assert.match(a.html(),/Review again/);
+   a.run('gradeFlash(3);answer(3);advance()');
+   assert.match(a.html(),/Match three pairs/);
+   assert.equal(a.run('new Set(activity.pairs.map(p=>p[1])).size'),3);
+   a.run("for(const i of [2,0,1]){interact('right',i);interact('left',i)}");
+   assert.match(a.html(),/Continue to question/);
+   a.run("interact('next');answer(3);advance()");
+   assert.match(a.html(),/Put in order/);
+   a.run("activity.steps.forEach((_,i)=>interact('pick',i));interact('check')");
+   assert.match(a.html(),/Nicely done/);
+   a.run("interact('next');answer(3);advance();answer(3);advance()");
+   assert.match(a.html(),/Perfect recall/);
+ }
+});
+test('mistakes preserve spaced review and a completed checkpoint survives reload',()=>{
+ const m=memory();let a=app(m);
+ a.run("setDailyTopics([2]);start();interact('flip');gradeFlash(4)");
+ const first=a.run('session.miss[0]');
+ assert.equal(a.run('session.q.at(-1)'),first);
+ a.run("answer(3);advance();answer(3);advance();interact('left',1);interact('right',0)");
+ assert.match(a.html(),/don’t match/);
+ const key=a.run('session.q[0]');
+ a.run("for(let i=0;i<3;i++){interact('left',i);interact('right',i)}interact('next')");
+ a=app(m);a.run('start()');assert.doesNotMatch(a.html(),/Match three pairs/);
+ assert.equal(a.run('session.checkpoint'),true);
+ a.run("answer(3);advance();interact('pick',1);interact('pick',1)");
+ assert.deepEqual(a.run('activity.picks'),[1]);
+ a.run("interact('remove',0);activity.steps.forEach((_,i)=>interact('pick',activity.steps.length-1-i));interact('check')");
+ assert.match(a.html(),/Try step 1/);
+ a.run("activity.steps.forEach((_,i)=>interact('pick',i));interact('check');interact('next')");
+ assert.equal(a.run('streak()'),0);
+ finish(a);assert.equal(a.run('streak()'),1);
+ assert.equal(a.run('db.days[today].score'),2);assert.equal(a.run('db.cards["'+key+'"].level'),0);
+});

@@ -43,7 +43,7 @@ test('original 84 question rows remain unchanged, including IDs, code, and choic
   const actualHash = createHash('sha256').update(JSON.stringify(bank.slice(0,84))).digest('hex');
   assert.equal(actualHash, historicalHash);
 });
-test('international Morse table, audio prompts and word boundaries',()=>{
+test('international Morse table, visual prompts and word boundaries',()=>{
  const {morseTable,signals,encodeMorse}=vm.runInNewContext(source+'\n;({morseTable,signals,encodeMorse})')
  const tree=['','E','T','I','A','N','M','S','U','R','W','D','K','G','O','H','V','F','','L','','P','J','B','X','C','Y','Z','Q']
  for(const [i,ch] of tree.entries())if(ch) assert.equal(morseTable[ch],(i+1).toString(2).slice(1).replaceAll('0','.').replaceAll('1','-'))
