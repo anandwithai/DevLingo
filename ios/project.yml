@@ -1,0 +1,73 @@
+name: DevLingo
+options:
+  deploymentTarget:
+    iOS: "17.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    TARGETED_DEVICE_FAMILY: "1"
+    CURRENT_PROJECT_VERSION: "1"
+    MARKETING_VERSION: "1.0"
+    CODE_SIGN_STYLE: Automatic
+    GENERATE_INFOPLIST_FILE: YES
+    DEV_PREFIX: com.anandwithai.devlingo
+targets:
+  DevLingo:
+    type: application
+    platform: iOS
+    sources:
+      - App
+      - Shared
+      - Focus
+      - path: Snapshot.js
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(DEV_PREFIX)
+        CODE_SIGN_ENTITLEMENTS: Focus.entitlements
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    dependencies:
+      - target: DailyMonitor
+        embed: true
+      - target: StreakWidget
+        embed: true
+  DailyMonitor:
+    type: app-extension
+    platform: iOS
+    sources: [Monitor, Shared, Focus]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(DEV_PREFIX).monitor
+        CODE_SIGN_ENTITLEMENTS: Focus.entitlements
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SKIP_INSTALL: YES
+    info:
+      path: MonitorInfo.plist
+      properties:
+        CFBundleDisplayName: DevLingo Focus
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.deviceactivity.monitor-extension
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).DailyMonitor
+  StreakWidget:
+    type: app-extension
+    platform: iOS
+    sources: [Widget, Shared]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(DEV_PREFIX).widget
+        CODE_SIGN_ENTITLEMENTS: Widget.entitlements
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SKIP_INSTALL: YES
+    info:
+      path: WidgetInfo.plist
+      properties:
+        CFBundleDisplayName: DevLingo Streak
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+schemes:
+  DevLingo:
+    build:
+      targets:
+        DevLingo: all

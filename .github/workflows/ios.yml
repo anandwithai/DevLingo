@@ -1,0 +1,18 @@
+name: iOS build
+on:
+  push:
+    paths: ['ios/**', '.github/workflows/ios.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compile:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: brew install xcodegen
+      - run: bash ios/prepare.sh
+      - run: xcodebuild -project ios/DevLingo.xcodeproj -scheme DevLingo -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO build

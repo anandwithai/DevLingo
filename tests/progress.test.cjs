@@ -237,3 +237,25 @@ test('mistakes preserve spaced review and a completed checkpoint survives reload
  finish(a);assert.equal(a.run('streak()'),1);
  assert.equal(a.run('db.days[today].score'),2);assert.equal(a.run('db.cards["'+key+'"].level'),0);
 });
+
+test('native snapshot respects the locked goal, local date, and sign-out without sharing private account data',()=>{
+ const a=app(memory(),'2027-01-01T12:00:00',true)
+ const bridge=fs.readFileSync(path.join(__dirname,'../ios/Snapshot.js'),'utf8')
+ a.run(`location.origin='https://devlingo-daily.vercel.app';location.pathname='/';
+ let updates=[],notify;
+ window.webkit={messageHandlers:{progress:{postMessage:m=>updates.push(JSON.parse(m))}}};
+ document.addEventListener=()=>{};
+ class MutationObserver{constructor(fn){notify=fn} observe(){}};void 0
+ `)
+ a.run(bridge)
+ assert.deepEqual(a.run('updates'),[null])
+ a.run('db=DevLingoStorage.fresh();setAccountAccess(true);setDailyTopics([0,4]);start(0)')
+ finish(a)
+ a.run('setDailyTopics([0]);notify()')
+ assert.deepEqual(a.run('updates.at(-1)'),{day:'2027-01-01',streak:0,required:2,finished:1,complete:false})
+ a.run('start(4)');finish(a)
+ assert.deepEqual(a.run('notify();updates.at(-1)'),{day:'2027-01-01',streak:1,required:2,finished:2,complete:true})
+ a.setDay('2027-01-02')
+ assert.deepEqual(a.run('render();notify();updates.at(-1)'),{day:'2027-01-02',streak:1,required:1,finished:0,complete:false})
+ assert.equal(a.run('setAccountAccess(false);notify();updates.at(-1)'),null)
+})
